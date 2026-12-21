@@ -1857,7 +1857,9 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
  if(document.visibilityState === 'visible' && V.length && Date.now() - (start.last || 0) > 5 * 60e3){ start.last = Date.now(); start(); } });
 const nachholen = () => { if(document.visibilityState === 'visible' && V.length && wartend()) speichern(); };
 document.addEventListener('visibilitychange', nachholen); addEventListener('online', nachholen); setInterval(nachholen, 60e3);
-if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+/* Neue Fassung: sw.js wird bei jedem Start ohne Zwischenspeicher geprueft; uebernimmt ein neuer Service Worker, einmal neu laden */
+if('serviceWorker' in navigator && location.protocol === 'https:'){ const hatte = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if(hatte && !/[?#&](code|state|error)=/.test(location.href) && !sessionStorage.getItem('swNeu')){ sessionStorage.setItem('swNeu', '1'); location.reload(); } }); }
 start.last = Date.now(); start();
 </script>
 </body>
