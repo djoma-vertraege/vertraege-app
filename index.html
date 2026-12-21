@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Verträge">
+<meta name="theme-color" content="#1d2b44">
+<meta name="referrer" content="no-referrer">
+<!-- Sicherheit (Red-Team 09.12.2026, Muster K3): nur eigene Skripte, keine fremden Quellen für Code, Formulare oder Einbettungen.
+     connect-src erlaubt blob: (Logos aus OneDrive aufbereiten) und https:, weil Graph Downloads/Uploads auf wechselnde Microsoft-Hosts umleitet. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob: https:; worker-src 'self'; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<title>Verträge</title>
+<script src="config.js"></script>
+<style>
+:root{
+  --bg1:#1d2b44; --bg2:#3b4f78; --bg3:#7a5c8e;
+  --glass:rgba(255,255,255,.18); --glass2:rgba(255,255,255,.28);
+  --sheet:#f2f2f7; --card:#fff; --text:#1c1c1e; --muted:#6e6e73; --line:#e5e5ea;
+  --red:#ff3b30; --blue:#0a84ff; --green:#34c759; --orange:#ff9500; --purple:#af52de;
+  --icon:62px; --r:14px;
+  --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px);
+  --spring:cubic-bezier(.32,.72,0,1);
+}
+/* Symbole (eigene Strichzeichnungen, Farbe = Textfarbe) */
+.i{ width:1.15em; height:1.15em; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; vertical-align:-.2em; flex:0 0 auto; }
+/* Bewegung: Startbildschirm tritt zurück, Antippen federt */
+#home, #dock{ transition:transform .5s var(--spring), filter .5s ease; }
+#home{ transform-origin:50% var(--scrollY, 0px); }
+body.sheet-on #home{ transform:scale(.94); filter:brightness(.7) saturate(.9); }
+body.sheet-on #dock{ filter:brightness(.7) saturate(.9); }
+body.sheet-on, body.fol-on{ overflow:hidden; }
+.app .ic{ transition:transform .35s var(--spring); }
+.app:active .ic{ transform:scale(.88); transition-duration:.12s; }
+.pillbtn{ transition:transform .3s var(--spring), background .2s; }
+.pillbtn:active{ transform:scale(.92); }
+.intro > .app{ animation:pop .6s var(--spring) both; }
+@keyframes pop{ from{ opacity:0; transform:scale(.6) translateY(14px) } to{ opacity:1; transform:none } }
+.row[data-v], .files a, .akt a, .akt button, .btn, .scbig{ transition:background .2s, transform .25s var(--spring); }
+.row[data-v]:active, .files a:active{ background:var(--line); }
+.akt a:active, .akt button:active, .btn:active, .scbig:active{ transform:scale(.96); }
+@media (prefers-reduced-motion: reduce){ *, *::before, *::after{ animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+@media (prefers-color-scheme: dark){ :root{ --sheet:#000; --card:#1c1c1e; --text:#f2f2f7; --muted:#98989f; --line:#2c2c2e; } }
+@media (min-width:700px){ :root{ --icon:72px; } }
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+[hidden]{ display:none !important; }
+html,body{ margin:0; }
+body{ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif; color:#fff; min-height:100vh; min-height:100lvh;
+  background-color:var(--bg2);
+  background-image:radial-gradient(120% 80% at 10% 0%, var(--bg3) 0%, transparent 60%), radial-gradient(90% 45% at 100% 62%, rgba(47,111,122,.85) 0%, transparent 70%), linear-gradient(180deg,var(--bg1),var(--bg2));
+  -webkit-user-select:none; user-select:none; }
+button{ font:inherit; color:inherit; border:0; background:none; cursor:pointer; }
+a{ color:var(--blue); }
+/* Wie im Pultbuch: Die ganze Seite scrollt, nichts ist auf die sichtbare Hoehe festgelegt. So laeuft der Inhalt auf dem
+   iPhone bis an den unteren Bildschirmrand. Das Dock schwebt darueber und liegt ausserhalb von #home (dessen transform wuerde es mitziehen). */
+html{ background:var(--bg2); }
+/* iOS legt oben eine unscharfe Glasflaeche ueber die Seite: Kopfzeile darunter beginnen lassen */
+.iosapp{ --glas:34px; }
+#home{ padding:calc(var(--sat) + 6px + var(--glas, 0px)) 0 calc(var(--icon) + var(--sab) + 70px); }
+.top{ display:grid; grid-template-columns:1fr auto; align-items:center; padding:4px 20px 12px; column-gap:10px; row-gap:6px; }
+.top h1{ margin:0; font-size:clamp(26px, 8vw, 32px); white-space:nowrap; font-weight:700; letter-spacing:-.6px; line-height:1.1; text-shadow:0 1px 6px rgba(0,0,0,.2); }
+.top .sub{ grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; }
+.top .sub .chip{ background:var(--glass); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); padding:3px 10px; border-radius:12px; font-weight:600; display:inline-flex; align-items:center; gap:5px; }
+.top .sub .chip.neu i{ width:7px; height:7px; border-radius:50%; background:var(--red); box-shadow:0 0 0 2px rgba(255,59,48,.3); }
+.top .sub .stand{ opacity:.7; margin-left:2px; }
+.top .acts{ display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
+.top .acts .pillbtn{ padding:7px 11px; }
+.pillbtn{ background:var(--glass); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); padding:7px 13px; border-radius:20px; font-size:14px; font-weight:600; }
+.pillbtn.on{ background:#fff; color:#000; }
+#grid{ padding:8px 14px 20px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--icon) + 22px), 1fr)); gap:18px 6px; align-content:start; }
+.app{ display:flex; flex-direction:column; align-items:center; gap:6px; position:relative; touch-action:manipulation; }
+.ic{ width:var(--icon); height:var(--icon); border-radius:calc(var(--icon) * .225); background:#fff; position:relative; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,.25); }
+.ic img{ width:76%; height:76%; object-fit:contain; border-radius:6px; }
+.ic img.kachel, .folder .ic .mini img.kachel{ width:100%; height:100%; border-radius:inherit; }
+.ic .ini{ width:100%; height:100%; border-radius:inherit; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:calc(var(--icon) * .56); line-height:1; }
+.app .lbl{ flex:none; font-size:11.5px; line-height:1.2; text-align:center; max-width:calc(var(--icon) + 18px); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-shadow:0 1px 3px rgba(0,0,0,.5); }
+.app .lbl .tel{ color:rgba(255,255,255,.82); }
+.app.ende .ic{ filter:saturate(.45); }
+.badge{ position:absolute; top:-6px; right:-6px; min-width:22px; height:22px; padding:0 6px; border-radius:11px; background:var(--red); color:#fff; font-size:13px; font-weight:600; display:flex; align-items:center; justify-content:center; box-shadow:0 1px 3px rgba(0,0,0,.3); z-index:2; }
+.badge.du{ background:var(--orange); }
+.folder .ic{ background:var(--glass2); backdrop-filter:blur(24px); -webkit-backdrop-filter:blur(24px); display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:3px; padding:7px; }
+.folder .ic .mini{ background:#fff; border-radius:3px; display:flex; align-items:center; justify-content:center; overflow:hidden; aspect-ratio:1; }
+.folder .ic .mini img{ width:85%; height:85%; border-radius:1px; }
+/* volle Kacheln ohne weissen Rand dahinter */
+.ic:has(> img.kachel), .ic:has(> .ini:not([hidden])), .folder .ic .mini:has(> img.kachel), .folder .ic .mini:has(> .ini:not([hidden])){ background:none; }
+.folder .ic .mini .ini{ font-size:10px; border-radius:3px; }
+/* Bearbeiten (Wackeln) */
+@keyframes wob{ 0%{transform:rotate(-1.6deg)} 50%{transform:rotate(1.6deg)} 100%{transform:rotate(-1.6deg)} }
+.edit .app .ic{ animation:wob .28s infinite; }
+.edit .app:nth-child(2n) .ic{ animation-delay:-.14s; }
+.edit .app{ touch-action:none; }
+.app.drag-src{ opacity:.25; }
+.app.drop-into .ic{ outline:3px solid #fff; outline-offset:3px; }
+.app.drop-before::before{ content:""; position:absolute; left:-5px; top:6px; width:3px; height:var(--icon); background:#fff; border-radius:2px; }
+.ghost{ position:fixed; z-index:50; pointer-events:none; transform:translate(-50%,-50%) scale(1.12); }
+.ghost .lbl{ display:none; }
+/* Dock */
+#dock:empty{ display:none; }
+#dock{ position:fixed; z-index:10; left:10px; right:10px; bottom:var(--dockB, max(10px, calc(var(--sab) - 8px))); padding:10px 8px; border-radius:30px; background:var(--glass); backdrop-filter:blur(30px); -webkit-backdrop-filter:blur(30px); display:flex; justify-content:space-around; }
+#dock .app .ic{ background:linear-gradient(160deg,#fff,#e9eef7); color:#fff; }
+#dock .app .ic .i{ width:52%; height:52%; stroke-width:2.2; }
+#dock .d-du .ic{ background:linear-gradient(165deg,#5fdc7e,#1fa34a); }
+#dock .d-claude .ic{ background:linear-gradient(165deg,#a07bff,#5a3fd6); }
+#dock .d-claude .ic .i{ fill:currentColor; stroke-width:1.2; }
+#dock .d-suche .ic{ background:linear-gradient(165deg,#6fb8ff,#1468e0); }
+#dock .d-scan .ic{ background:linear-gradient(165deg,#6fb8ff,#1468e0); }
+#dock .d-termine .ic{ background:#fff; color:#1c1c1e; flex-direction:column; justify-content:flex-start; padding-top:calc(var(--icon) * .1); }
+.calic b{ display:block; color:#ff3b30; font-size:calc(var(--icon) * .17); font-weight:600; line-height:1; text-align:center; }
+.calic span{ display:block; font-size:calc(var(--icon) * .44); font-weight:300; line-height:1.05; text-align:center; letter-spacing:-1px; }
+#dock .app .lbl{ font-size:11px; }
+/* Ordner offen */
+#fol{ position:fixed; inset:0 0 -100px; padding-bottom:100px; z-index:20; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.25); backdrop-filter:blur(26px); -webkit-backdrop-filter:blur(26px); }
+#fol.on{ display:flex; }   /* ohne Ein- und Ausblenden: iOS zeichnete Kasten und Namen sonst unvollstaendig */
+#fol .lbl{ overflow:visible; text-overflow:clip; white-space:normal; overflow-wrap:break-word; -webkit-hyphens:auto; hyphens:auto; max-width:calc(var(--icon) + 34px); text-shadow:none; }
+#fol .panel{ width:min(92vw,560px); padding:16px 16px 22px; }
+#fol .fname{ font-size:28px; font-weight:700; text-align:center; margin:0 0 16px; text-shadow:0 1px 3px rgba(0,0,0,.4); }
+#fol input.fname{ width:100%; background:rgba(255,255,255,.2); border:0; border-radius:12px; color:#fff; padding:6px 10px; }
+#fol .box{ background:var(--glass); border-radius:34px; padding:22px 14px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--icon) + 22px), 1fr)); gap:18px 6px; max-height:62vh; }
+#fol .box.lang{ overflow-y:auto; overscroll-behavior:contain; }   /* nur scrollbar, wenn der Inhalt nicht passt */
+#fol .hint{ text-align:center; font-size:12px; opacity:.85; margin-top:10px; }
+/* Sheet (Detail, Listen) */
+#sheet{ position:fixed; inset:0; z-index:30; visibility:hidden; background:rgba(0,0,0,0); transition:background .4s ease, visibility 0s linear .5s; }
+#sheet.on{ visibility:visible; background:rgba(0,0,0,.35); transition:background .4s ease, visibility 0s; }
+#sheet .s{ position:absolute; left:0; right:0; bottom:0; top:calc(var(--sat) + 14px); background:var(--sheet); color:var(--text); border-radius:16px 16px 0 0; display:flex; flex-direction:column; -webkit-user-select:text; user-select:text; transform:translateY(105%); transition:transform .5s var(--spring); box-shadow:0 -6px 30px rgba(0,0,0,.18), 0 100px 0 var(--sheet); will-change:transform; }
+#sheet.on .s{ transform:none; }
+#sheet.drag .s{ transition:none; }
+.grab{ position:absolute; top:6px; left:50%; width:38px; height:5px; margin-left:-19px; border-radius:3px; background:var(--muted); opacity:.35; }
+@media (min-width:700px){ #sheet .s{ left:50%; width:min(680px,92vw); top:6vh; bottom:6vh; border-radius:18px; box-shadow:0 6px 30px rgba(0,0,0,.25); transform:translate(-50%, 30px) scale(.96); opacity:0; transition:transform .45s var(--spring), opacity .25s ease; } #sheet.on .s{ transform:translateX(-50%); opacity:1; } .grab{ display:none; } }
+.swap{ animation:swap .32s var(--spring); }
+@keyframes swap{ from{ opacity:0; transform:translateX(14px) } to{ opacity:1; transform:none } }
+.shead{ display:flex; align-items:center; gap:12px; padding:18px 16px 10px; border-bottom:1px solid var(--line); }
+.shead .ic{ --icon:48px; flex:0 0 auto; box-shadow:none; border:1px solid var(--line); }
+.shead h2{ margin:0; font-size:19px; line-height:1.2; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; hyphens:auto; }
+.shead .k .tag{ white-space:nowrap; margin:2px 0 0; }
+.shead > div:not(.ic){ min-width:0; }
+.shead .k{ font-size:13px; color:var(--muted); }
+.shead .zur{ flex:0 0 auto; width:38px; height:38px; margin:0 -4px 0 -6px; border-radius:50%; background:var(--line); color:var(--blue); display:grid; place-items:center; }
+.shead .zur .i{ width:22px; height:22px; stroke-width:2.6; margin-left:-2px; }
+.shead .x{ margin-left:auto; font-size:16px; color:var(--blue); font-weight:600; padding:6px; }
+.sbody{ overflow-y:auto; overscroll-behavior:contain; padding:6px 16px calc(var(--sab) + 30px); -webkit-overflow-scrolling:touch; }
+.sec{ margin-top:18px; }
+.sec h3{ font-size:13px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.3px; margin:0 0 6px 4px; }
+.card{ background:var(--card); border-radius:12px; overflow:hidden; }
+.row{ padding:11px 14px; border-bottom:1px solid var(--line); font-size:15px; line-height:1.4; }
+.row:last-child{ border-bottom:0; }
+.row .m{ font-size:13px; color:var(--muted); }
+.kv{ display:flex; gap:12px; justify-content:space-between; }
+.kv span:first-child{ color:var(--muted); flex:0 0 auto; }
+.kv span:last-child{ text-align:right; }
+.neu{ display:inline-block; background:var(--red); color:#fff; font-size:11px; font-weight:700; border-radius:6px; padding:1px 6px; margin-right:6px; }
+.tag{ display:inline-block; font-size:12px; font-weight:600; border-radius:8px; padding:2px 8px; margin:2px 4px 2px 0; }
+.t-du{ background:#fff1dc; color:#a35b00; } .t-ok{ background:#e4f7e8; color:#1f7a35; } .t-cl{ background:#efe5f7; color:#7b3aa0; } .t-bad{ background:#ffe3e1; color:#c4261d; } .t-warn{ background:#fff3d6; color:#8a6200; }
+@media (prefers-color-scheme: dark){ .t-du{ background:#4a3214; color:#ffc46b } .t-ok{ background:#173a20; color:#7fe39a } .t-cl{ background:#3a2547; color:#d9a8f5 } .t-bad{ background:#4a1a18; color:#ff8d85 } .t-warn{ background:#43360f; color:#ffd56b } }
+.akt{ display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.akt a, .akt button{ background:var(--blue); color:#fff; text-decoration:none; font-size:14px; font-weight:600; padding:8px 12px; border-radius:10px; }
+.akt .sec2{ background:var(--line); color:var(--text); }
+.row.weg .rt, .row.weg .tag{ text-decoration:line-through; opacity:.5; }
+.hinweis{ font-size:14px; color:var(--muted); margin-top:6px; }
+.t-cb{ background:#e3f0ff; color:#0a5bc4; } @media (prefers-color-scheme: dark){ .t-cb{ background:#12304f; color:#8cc4ff } }
+.row .kv{ display:flex; justify-content:space-between; gap:10px; font-size:14px; margin-top:2px; } .row .kv span:first-child{ color:var(--muted); }
+.plus{ color:#1f7a35; font-weight:600; } .minus{ color:#c4261d; }
+[data-cmp]{ cursor:pointer; }
+textarea, input.txt, select.txt{ width:100%; font:inherit; font-size:16px; border:1px solid var(--line); border-radius:10px; padding:10px; background:var(--card); color:var(--text); }
+textarea{ min-height:80px; resize:vertical; }
+.kin{ width:120px; font:inherit; font-size:16px; text-align:right; border:1px solid var(--line); border-radius:8px; padding:6px 8px; background:transparent; color:var(--text); }
+.row.kv:has(.kin){ align-items:center; }
+.btn{ background:var(--blue); color:#fff; font-weight:600; padding:10px 16px; border-radius:10px; margin-top:8px; }
+.files a{ display:block; padding:10px 14px; border-bottom:1px solid var(--line); text-decoration:none; color:var(--text); font-size:14px; word-break:break-word; }
+.files a:last-child{ border-bottom:0; }
+.files a .m{ color:var(--muted); font-size:12px; }
+.search{ margin:6px 0 4px; }
+/* Claude & Suche: oeffnet sich beim Wischen nach unten (ueberall) oder ueber das Dock-Symbol Anfrage */
+#spot{ position:fixed; inset:0 0 -100px; z-index:35; display:flex; flex-direction:column; visibility:hidden; opacity:0; color:#fff; padding:calc(var(--sat) + 14px + var(--glas, 0px)) 12px 100px; background:rgba(14,20,34,.62); backdrop-filter:blur(28px); -webkit-backdrop-filter:blur(28px); transition:opacity .25s ease, visibility 0s linear .3s; }
+#spot.on{ visibility:visible; opacity:1; transition:opacity .25s ease, visibility 0s; }
+#spot .in{ width:100%; max-width:640px; margin:0 auto; display:flex; flex-direction:column; min-height:0; flex:1; transform:translateY(-40px); transition:transform .4s var(--spring); }
+#spot.on .in{ transform:none; }
+.spkopf{ display:flex; align-items:center; justify-content:space-between; padding:0 6px 10px; }
+.spkopf b{ font-size:20px; } .spkopf button{ font-weight:600; font-size:16px; padding:6px; }
+.spfeld{ background:#1c1c1e; border:1px solid rgba(255,255,255,.16); border-radius:24px; padding:14px 12px 12px; flex:0 0 auto; }
+.spfeld textarea{ display:block; background:transparent; border:0; border-radius:0; color:#fff; font-size:17px; padding:0 4px 10px; min-height:78px; max-height:30vh; resize:none; outline:0; }
+.spfeld textarea::placeholder{ color:#98989f; }
+.spleiste{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.spleiste select[hidden]{ display:none; }
+#spVn{ flex:1; min-width:0; padding-left:4px; color:#98989f; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #spVn:empty{ display:none; }
+#spRes .datei{ font-weight:500; overflow-wrap:anywhere; }
+.spleiste select{ min-width:0; max-width:75%; font:inherit; font-size:16px; color:#fff; background:#2f2f32; border:0; border-radius:20px; padding:9px 12px; text-overflow:ellipsis; }
+#spSend{ flex:0 0 auto; width:44px; height:44px; border-radius:50%; background:#d9532f; color:#fff; display:grid; place-items:center; transition:opacity .2s, transform .25s var(--spring); }
+#spSend .i{ width:24px; height:24px; stroke-width:2.4; } #spSend:active{ transform:scale(.9); } #spSend:disabled, #spSend.leer{ opacity:.4; }
+#spRes{ overflow-y:auto; overscroll-behavior:contain; flex:1; min-height:0; margin-top:4px; padding-bottom:calc(var(--sab) + 45vh); color:var(--text); -webkit-overflow-scrolling:touch; }
+#spRes .sec h3{ color:rgba(255,255,255,.75); } #spRes .hinweis{ color:rgba(255,255,255,.75); margin:12px 6px 0; }
+body.spot-on{ overflow:hidden; }
+#zug{ position:fixed; z-index:36; top:calc(var(--sat) + 8px + var(--glas, 0px)); left:50%; transform:translate(-50%,-30px); background:rgba(30,30,30,.9); color:#fff; border-radius:20px; padding:9px 16px; font-size:14px; font-weight:600; opacity:0; pointer-events:none; white-space:nowrap; }
+#zug.los{ background:#d9532f; }
+#toast{ position:fixed;
+ left:50%; bottom:calc(var(--sab) + 110px); transform:translate(-50%, 16px) scale(.96); background:rgba(30,30,30,.88); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); color:#fff; padding:10px 16px; border-radius:16px; font-size:14px; z-index:60; opacity:0; transition:opacity .25s ease, transform .45s var(--spring); pointer-events:none; max-width:90vw; text-align:center; }
+#toast.on{ opacity:1; transform:translate(-50%, 0); }
+#login{ position:fixed; inset:0; z-index:40; display:none; flex-direction:column; align-items:center; justify-content:center; gap:16px; text-align:center; padding:30px; }
+#login.on{ display:flex; }
+#login .big{ font-size:30px; font-weight:700; }
+#login .btn{ font-size:17px; padding:13px 22px; }
+.tiles{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.tile{ background:var(--card); border-radius:12px; padding:10px; border:2px solid transparent; min-width:0; overflow-wrap:anywhere; }
+.tile.t-bad{ border-color:var(--red); } .tile.t-warn{ border-color:var(--orange); }
+.tile .n{ font-size:26px; font-weight:700; line-height:1.15; }
+.tile .m{ font-size:12px; color:var(--muted); }
+.sum{ font-size:14px; margin:8px 4px 0; }
+.recht{ font-size:12px; color:var(--muted); margin:8px 4px 0; }
+.scmini{ flex:0 0 auto; margin-left:auto; white-space:nowrap; display:inline-flex; align-items:center; gap:5px; background:var(--blue); color:#fff; font-size:15px; font-weight:600; padding:8px 13px; border-radius:20px; }
+.scbtns{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0 12px; }
+.scbig{ display:flex; flex-direction:column; align-items:center; gap:8px; background:var(--card); border-radius:16px; padding:18px 8px 14px; cursor:pointer; }
+.scbig .rund{ width:54px; height:54px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; background:linear-gradient(165deg,#6fb8ff,#1468e0); }
+.scbig .rund.b{ background:linear-gradient(165deg,#ffb35c,#f2711c); }
+.scbig .rund .i{ width:26px; height:26px; }
+.scbig span{ font-size:15px; font-weight:600; color:var(--blue); }
+.pillbtn .i{ width:17px; height:17px; vertical-align:-3px; }
+.akt a, .akt button{ display:inline-flex; align-items:center; gap:6px; }
+.hinweis .i{ color:var(--orange); margin-right:4px; }
+.scgrid{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin-bottom:12px; }
+.scpg{ position:relative; aspect-ratio:3/4; border-radius:10px; overflow:hidden; background:var(--card); border:1px solid var(--line); }
+.scpg img{ width:100%; height:100%; object-fit:cover; display:block; }
+.scpg span{ position:absolute; left:6px; bottom:6px; background:rgba(0,0,0,.6); color:#fff; font-size:12px; font-weight:600; border-radius:8px; padding:1px 7px; max-width:85%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.scpg.pdf{ display:flex; align-items:center; justify-content:center; color:var(--muted); }
+.scx{ position:absolute; top:4px; right:4px; width:28px; height:28px; border-radius:50%; background:rgba(0,0,0,.6); color:#fff; font-size:13px; }
+.schint{ text-align:center; color:var(--muted); font-size:14px; margin:8px 0 12px; }
+.btn:disabled{ opacity:.45; }
+.mehr{ margin-top:6px; font-size:13px; color:var(--muted); }
+.mehr summary{ cursor:pointer; color:var(--blue); }
+.r90{ display:flex; align-items:center; gap:10px; }
+.r90 .ic{ --icon:34px; flex:0 0 auto; box-shadow:none; border:1px solid var(--line); }
+.r90 .t{ flex:1; min-width:0; }
+.r90 .t b{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.r90 .p{ font-weight:600; white-space:nowrap; font-size:14px; }
+/* Kopf: Knöpfe nur beim Bearbeiten (Symbol lange drücken) */
+.top .acts{ display:none; } .edit .top .acts{ display:flex; } #editbar{ display:flex; }
+.top .sub button.stand{ padding:6px 4px; }
+/* Namen: antippen blendet die Verträge der Person aus und ein */
+#namen{ display:flex; gap:8px; overflow-x:auto; padding:2px 20px 10px; scrollbar-width:none; } #namen::-webkit-scrollbar, #zeit::-webkit-scrollbar{ display:none; }
+.nm{ flex:none; display:flex; flex-direction:column; align-items:flex-start; min-height:44px; justify-content:center; padding:5px 14px; border-radius:16px; background:var(--glass2); font-size:14px; font-weight:600; line-height:1.25; transition:opacity .25s, background .25s; }
+.nm small{ font-size:12px; font-weight:400; opacity:.85; } .nm[aria-pressed="false"]{ background:var(--glass); opacity:.5; } .nm[aria-pressed="false"] b{ text-decoration:line-through; } .nm b{ font-weight:600; } .nm[aria-pressed="true"] b::after{ content:"✓"; margin-left:6px; font-weight:700; color:#7ee0a1; }
+.nm b i{ display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:7px; }
+/* Kosten heute je Person als Leiste, Farben wie die Punkte an den Namen */
+#balken{ display:flex; gap:3px; height:12px; margin:4px 20px 10px; border-radius:6px; overflow:hidden; } #balken i{ display:block; min-width:4px; transition:flex-grow .4s; } .edit #balken, #balken:empty{ display:none; }
+/* Zeitstrahl: je Tag eine Gruppe, Karten in bis zu drei Zeilen */
+#zeit{ display:flex; align-items:flex-start; overflow-x:auto; padding:0 20px 12px; scrollbar-width:none; }
+.zt{ flex:none; position:relative; padding-right:14px; } .zt::before{ content:""; position:absolute; left:0; right:0; top:30px; height:2px; background:rgba(255,255,255,.3); }
+.zt .zd{ position:sticky; left:0; display:inline-block; font-size:13px; font-weight:600; height:24px; white-space:nowrap; } .zt .zd i{ position:absolute; left:0; top:25px; width:12px; height:12px; border-radius:50%; background:#fff; } .zt.rot .zd i{ background:var(--red); } .zt.gelb .zd i{ background:var(--orange); }
+.zk{ display:grid; grid-template-rows:repeat(3, 62px); grid-auto-flow:column; grid-auto-columns:196px; gap:6px; margin-top:18px; } .zk.n1{ grid-template-rows:62px; } .zk.n2{ grid-template-rows:repeat(2, 62px); }
+.ze{ display:flex; align-items:center; gap:8px; min-width:0; padding:6px 10px 6px 7px; border-radius:14px; background:var(--glass); text-align:left; transition:transform .25s var(--spring); } .ze:active{ transform:scale(.96); }
+.ze .ic{ --icon:34px; flex:none; box-shadow:none; } .ze .ic > .i{ color:#1c1c1e; } .ze .zx{ flex:1; min-width:0; } .ze .z1{ display:flex; gap:6px; font-size:13px; font-weight:600; line-height:1.25; } .ze .z1 span:first-child{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ze .z2{ overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; } .ze .z1 span:first-child{ flex:1; } .ze .z1 .zp{ flex:none; font-weight:400; } .ze .z2{ font-size:12px; opacity:.85; line-height:1.3; }
+.edit #namen, .edit #zeit{ display:none; } #namen:empty, #zeit:empty{ display:none; }
+/* Kompakte Aufgabenzeile: Symbol, Anbieter, zwei Zeilen Text, Termin; Kreis rechts hakt ab */
+.az{ display:flex; gap:12px; align-items:center; cursor:pointer; } .az > .ic{ --icon:44px; flex:none; box-shadow:none; } .az > .ic > .i{ color:#1c1c1e; width:24px; height:24px; }
+.az .vt{ flex:1; min-width:0; padding:0; background:none; text-align:left; color:inherit; font-size:15px; line-height:1.35; } .az .vt b{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .az .rt{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; font-size:14px; opacity:.85; }
+.az .dt{ display:block; font-size:12px; font-weight:600; margin-top:2px; color:var(--muted, #8e8e93); } .az .dt.rot{ color:#c4261d; } .az .dt.gelb{ color:#8a6100; }
+@media (prefers-color-scheme: dark){ .az .dt.rot{ color:#ff8d85; } .az .dt.gelb{ color:#ffc46b; } }
+.az .hk{ flex:none; width:44px; height:44px; margin-right:-8px; padding:0; background:none; display:flex; align-items:center; justify-content:center; } .az .hk::before{ content:""; box-sizing:border-box; width:26px; height:26px; border-radius:50%; border:2px solid #8e8e93; color:#fff; font-size:15px; font-weight:700; line-height:22px; text-align:center; transition:background .2s, border-color .2s; } .az .hk[aria-pressed="true"]::before{ content:"✓"; background:var(--green); border-color:var(--green); }
+.az .pf{ flex:none; width:28px; text-align:center; opacity:.5; font-size:20px; }
+/* Aufgabenfenster */
+.auf .at{ display:block; font-size:18px; line-height:1.3; margin:8px 0 2px; } .auf ol{ margin:10px 0 2px; padding-left:24px; } .auf li{ padding:5px 0 5px 4px; } .auf li::marker{ font-weight:700; color:var(--blue); }
+.row[data-aufg]{ cursor:pointer; } .row[data-aufg]:active{ background:var(--line); }
+/* Klappbare Kategorien im Vertragsfenster */
+.sec.kl{ margin-top:10px; background:var(--card); border-radius:12px; overflow:hidden; }
+.sec.kl > h3{ margin:0; font-size:16px; text-transform:none; letter-spacing:0; color:var(--text); }
+.klk{ all:unset; box-sizing:border-box; display:flex; align-items:center; gap:8px; width:100%; min-height:48px; padding:8px 14px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.klk:focus-visible{ outline:2px solid var(--blue); outline-offset:-2px; border-radius:12px; }
+.klk .kt{ flex:none; } .klk .kic{ flex:none; width:30px; height:30px; border-radius:8px; display:grid; place-items:center; color:#fff; margin-left:-2px; } .klk .kic svg{ width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; } .klk .ks{ margin-left:auto; font-size:14px; font-weight:400; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.klk .kp{ flex:none; width:8px; height:8px; border-radius:50%; background:var(--red, #ff3b30); }
+.klk .kv2{ flex:none; width:18px; height:18px; fill:none; stroke:var(--muted); stroke-width:2; stroke-linecap:round; stroke-linejoin:round; transition:transform .2s; }
+.sec.kl > .kb > textarea{ display:block; width:calc(100% - 28px); margin:12px 14px; } .sec.kl > .kb > .btn{ margin:0 14px 12px; }
+.sec.kl > .kb > .tiles{ padding:10px 10px 0; } .sec.kl .tile{ background:var(--sheet); } .sec.kl > .kb > .sum{ margin:8px 14px 12px; }
+.klk[aria-expanded="true"] .kv2{ transform:rotate(90deg); }
+.sec.kl > .kb{ border-top:1px solid var(--line); } .sec.kl > .kb[hidden]{ display:none; } .sec.kl .card{ border-radius:0; } .sec.kl .recht{ padding:8px 14px; margin:0; }
+.row > .klk.kj{ min-height:44px; padding:0; align-items:flex-start; } .kj .kh{ flex:1; } .kj .kv2{ margin-top:2px; }
+@media (prefers-reduced-motion: reduce){ .klk .kv2{ transition:none; } }
+.dreh{ display:inline-block; font-style:normal; } .laedt .dreh{ animation:dreh 1s linear infinite; } @keyframes dreh{ to{ transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce){ .laedt .dreh{ animation:none; opacity:.5; } }
+</style>
+</head>
+<body>
+<div id="home">
+  <div class="top">
+    <div class="acts">
+      <span id="editbar" style="gap:8px"><button class="pillbtn" id="bNewFolder">＋ Ordner</button><button class="pillbtn" id="bLogout" hidden>Abmelden</button></span>
+      <button class="pillbtn on" id="bEdit">Fertig</button>
+    </div>
+    <div class="sub" id="hSub"></div>
+  </div>
+  <div id="balken" aria-hidden="true"></div>
+  <div id="namen" role="group" aria-label="Verträge nach Person ein- und ausblenden"></div>
+  <div id="zeit" aria-label="Zeitstrahl der Aufgaben"></div>
+  <div id="grid"></div>
+</div>
+<div id="dock"></div>
+<div id="fol"><div class="panel"><div id="folName"></div><div class="box" id="folBox"></div><div class="hint" id="folHint"></div></div></div>
+<div id="sheet"><div class="s"><div class="grab"></div><div class="shead" id="sHead"></div><div class="sbody" id="sBody"></div></div></div>
+<div id="login"><div class="big">Verträge</div><div id="loginText">Mit deinem Microsoft-Konto anmelden, um die Verträge aus OneDrive zu laden.</div><button class="btn" id="bLogin">Mit Microsoft anmelden</button></div>
+<div id="spot" role="dialog" aria-label="Claude und Suche"><div class="in">
+  <div class="spkopf"><b>Claude &amp; Suche</b><button id="spZu">Abbrechen</button></div>
+  <div class="spfeld"><textarea id="spText" placeholder="Suchen oder Claude fragen …"></textarea>
+    <div class="spleiste"><select id="spV" aria-label="Vertrag zur Anfrage"></select><span id="spVn"></span><button id="spSend" class="leer" title="Anfrage senden" aria-label="Anfrage senden"><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button></div></div>
+  <div id="spRes"></div>
+</div></div>
+<div id="zug"></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const CFG = window.APP_CONFIG || {};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today = new Date(); today.setHours(0,0,0,0);
+function parseDate(s){ if(!s) return null; let m = String(s).match(/(\d{4})-(\d{2})-(\d{2})/); if(m) return new Date(+m[1],m[2]-1,+m[3]); m = String(s).match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? new Date(+m[3],m[2]-1,+m[1]) : null; }
+const days = d => Math.round((d - today) / 864e5);
+const fmt = d => d ? d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'}) : '–';
+const eur = n => n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
+/* Teststufe: am PC mit ?beispiel → erfundene Beispieldaten (cockpit/test/beispieldaten.js), eigener Speicher, nie OneDrive */
+const BEISPIEL = new URLSearchParams(location.search).has('beispiel') && location.protocol !== 'https:';
+const LSP = BEISPIEL ? 'vapp.test.' : 'vapp.';
+const LS = { get(k,d){ try{ return JSON.parse(localStorage.getItem(LSP+k)) ?? d }catch(e){ return d } }, set(k,v){ try{ localStorage.setItem(LSP+k, JSON.stringify(v)) }catch(e){} } };
+function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200); }
+const safeUrl = u => /^https:\/\//i.test(String(u || '')) ? String(u) : '';
+
+/* =====================================================================
+   Datenquelle: VORSCHAU (PC, ../cockpit/daten.js, nur lesen) oder ONEDRIVE (Microsoft Graph, lesen + schreiben)
+   ===================================================================== */
+const MODE = CFG.clientId && location.protocol === 'https:' ? 'onedrive' : 'vorschau';
+
+/* --- Anmeldung: OAuth 2.0 Autorisierungscode + PKCE, ohne fremde Bibliothek --- */
+const AUTH = {
+  scopes: 'openid profile offline_access User.Read Files.ReadWrite.All',
+  redirect: location.origin + location.pathname,
+  b64(buf){ return btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); },
+  rand(n = 32){ const a = new Uint8Array(n); crypto.getRandomValues(a); return AUTH.b64(a); },
+  async login(prompt){
+    const verifier = AUTH.rand(48), state = AUTH.rand(16);
+    const challenge = AUTH.b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+    sessionStorage.setItem('vapp.pkce', JSON.stringify({verifier, state}));
+    const p = new URLSearchParams({client_id: CFG.clientId, response_type: 'code', redirect_uri: AUTH.redirect, scope: AUTH.scopes,
+      code_challenge: challenge, code_challenge_method: 'S256', state, response_mode: 'query'});
+    if(prompt) p.set('prompt', prompt);
+    location.assign(`${CFG.authority}/oauth2/v2.0/authorize?${p}`);
+  },
+  /* Token-Speicher (Sicherheit, 10.12.2026): Zugriffstoken nur im Arbeitsspeicher; das Refresh-Token verschlüsselt
+     (AES-GCM, Schlüssel nicht auslesbar) in IndexedDB statt im Klartext im localStorage. */
+  mem: {access: null, exp: 0, p: null},
+  async tokenRequest(body){
+    const r = await fetch(`${CFG.authority}/oauth2/v2.0/token`, {method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'}, body: new URLSearchParams({client_id: CFG.clientId, scope: AUTH.scopes, ...body})});
+    const j = await r.json(); if(!r.ok) throw new Error(j.error_description || j.error || r.status);
+    AUTH.mem.access = j.access_token; AUTH.mem.exp = Date.now() + (j.expires_in - 120) * 1000;
+    if(j.refresh_token) await KS.saveRefresh(j.refresh_token);
+    return {access: j.access_token};
+  },
+  /* Rückkehr von der Anmeldeseite: Code gegen Token tauschen. Rückgabe: true (angemeldet), 'none' (stille Anmeldung ging nicht) */
+  async handleRedirect(){
+    const q = new URLSearchParams(location.search);
+    if(!q.has('code') && !q.has('error')) return false;
+    const st = JSON.parse(sessionStorage.getItem('vapp.pkce') || '{}');
+    history.replaceState(null, '', AUTH.redirect);
+    if(q.has('error')) return q.get('error') === 'login_required' || q.get('error') === 'interaction_required' ? 'none' : (toast('Anmeldung: ' + (q.get('error_description') || q.get('error'))), 'none');
+    if(q.get('state') !== st.state) throw new Error('Anmeldung ungültig (state)');
+    await AUTH.tokenRequest({grant_type: 'authorization_code', code: q.get('code'), redirect_uri: AUTH.redirect, code_verifier: st.verifier});
+    return true;
+  },
+  async token(){
+    if(AUTH.mem.access && AUTH.mem.exp > Date.now()) return AUTH.mem.access;
+    if(!AUTH.mem.p) AUTH.mem.p = (async () => {   /* nur ein Erneuern gleichzeitig */
+      const alt = LS.get('tok', null);            /* Umzug aus älteren Versionen: Klartext-Token entfernen */
+      if(alt){ localStorage.removeItem('vapp.tok'); if(alt.refresh) await KS.saveRefresh(alt.refresh); }
+      const rt = await KS.loadRefresh();
+      if(rt){ try{ return (await AUTH.tokenRequest({grant_type: 'refresh_token', refresh_token: rt})).access; }catch(e){ if(e instanceof TypeError) throw e; /* kein Netz ist keine abgelaufene Anmeldung */ } }
+      return null;
+    })().finally(() => { AUTH.mem.p = null; });
+    return AUTH.mem.p;
+  },
+  async vergessen(){ AUTH.mem.access = null; AUTH.mem.exp = 0; localStorage.removeItem('vapp.tok'); SNAP.roh = ''; await KS.del('rt'); await KS.del('snap'); await KS.del('logos'); },
+  /* Abmelden = auf diesem Gerät alles vergessen: Anmeldung, Schlüssel, Anordnung, Gelesen-Markierungen, App-Cache
+     (Red-Team 09.12.2026, Befund 9). In OneDrive bleibt alles erhalten. */
+  async logout(){
+    if(wartend() && !(await speichern()) && !confirm('Es gibt Änderungen, die noch nicht in OneDrive gespeichert sind. Trotzdem abmelden? Sie gehen dann verloren.')) return;
+    await AUTH.vergessen();
+    Object.keys(localStorage).filter(k => k.startsWith('vapp.')).forEach(k => localStorage.removeItem(k));
+    sessionStorage.clear();
+    try{ indexedDB.deleteDatabase('vapp'); }catch(e){}
+    try{ if(window.caches) for(const k of await caches.keys()) if(k.startsWith('vertraege-app')) await caches.delete(k); }catch(e){}
+    location.replace(AUTH.redirect);
+  }
+};
+/* Kleiner Schlüssel-Speicher in IndexedDB (CryptoKey bleibt nicht exportierbar) */
+const KS = {
+  db(){ return new Promise((res, rej) => { const r = indexedDB.open('vapp', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  async op(mode, fn){ try{ const db = await KS.db(); return await new Promise(res => { const t = db.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => res(q && q.result); t.onerror = () => res(null); }); }catch(e){ return null; } },
+  get: k => KS.op('readonly', s => s.get(k)),
+  set: (k, v) => KS.op('readwrite', s => s.put(v, k)),
+  del: k => KS.op('readwrite', s => s.delete(k)),
+  async key(){ let k = await KS.get('key'); if(!k){ k = await crypto.subtle.generateKey({name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']); await KS.set('key', k); } return k; },
+  async saveRefresh(rt){ try{ const iv = crypto.getRandomValues(new Uint8Array(12)); const c = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await KS.key(), new TextEncoder().encode(rt)); await KS.set('rt', {iv, c}); }catch(e){} },
+  async loadRefresh(){ const x = await KS.get('rt'); if(!x) return null; try{ return new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: x.iv}, await KS.key(), x.c)); }catch(e){ return null; } }
+};
+
+/* Letzter Stand auf dem Geraet (18.12.2026): damit die App sofort etwas zeigt. Verschluesselt wie das Refresh-Token
+   (AES-GCM, Schluessel nicht auslesbar); beim Abmelden oder bei ungueltiger Anmeldung wird er geloescht. */
+const SNAP = {
+  roh: '',   /* zuletzt gemerkter Stand, zum Vergleich "hat sich etwas geaendert?" */
+  async lege(k, text){ const iv = crypto.getRandomValues(new Uint8Array(12)); await KS.set(k, {iv, c: await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await KS.key(), new TextEncoder().encode(text))}); },
+  async hole(k){ const x = await KS.get(k); if(!x) return null; try{ return new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: x.iv}, await KS.key(), x.c)); }catch(e){ return null; } },
+  text(){ const {auftraege, erinnerungen, erledigt: e, kinderbetreuung, ...d} = D; return JSON.stringify({d, jobs, reminders, erledigt, kiba, lauf: LAUF, layout: LAYOUT, tag: LAYOUT_TAG}); },
+  /* Rueckgabe: true = Stand hat sich geaendert */
+  sichern(){
+    if(MODE !== 'onedrive' || !V.length || !LAYOUT) return true;
+    const t = SNAP.text(); if(t === SNAP.roh) return false;
+    SNAP.roh = t; SNAP.lege('snap', t).catch(() => {}); return true;
+  },
+  async zeigen(){
+    const t = await SNAP.hole('snap'); if(!t || V.length) return false;
+    try{
+      const s = JSON.parse(t), l = JSON.parse(await SNAP.hole('logos') || 'null');
+      if(l) for(const [p, x] of Object.entries(l.bilder)){ const [k, b] = x.u.split(','), a = Uint8Array.from(atob(b), c => c.charCodeAt(0)); LOGOBILD[p] = {url: URL.createObjectURL(new Blob([a], {type: k.slice(5).split(';')[0]})), kachel: x.kachel, u: x.u}; }
+      LOGOZEIT = l ? l.ts : 0;
+      D = {...s.d, auftraege: [], erinnerungen: [], erledigt: [], kinderbetreuung: []}; jobs = s.jobs; reminders = s.reminders; erledigt = s.erledigt; kiba = s.kiba; LAUF = s.lauf;
+      ungespeichertes(0); aufbereiten(); await ladeLayout({l: s.layout, tag: s.tag}); SNAP.roh = t; render(); return true;
+    }catch(e){ V = []; return false; }
+  }
+};
+
+/* --- Microsoft Graph: Ordner finden (eigener oder geteilter), Dateien lesen/schreiben --- */
+const encPath = p => p.split('/').map(encodeURIComponent).join('/');
+let BASIS = null;
+async function graph(path, opt = {}){
+  const tk = await AUTH.token(); if(!tk) throw new Error('login');
+  const r = await fetch(path.startsWith('https:') ? path : 'https://graph.microsoft.com/v1.0' + path, {...opt, headers: {Authorization: 'Bearer ' + tk, ...(opt.headers || {})}});
+  if(r.status === 401) throw new Error('login');
+  if(!r.ok){ const e = new Error('Graph ' + r.status); e.status = r.status; throw e; }
+  return r;
+}
+async function findeBasis(){
+  const c = LS.get('basis', null); if(c) return c;
+  try{ const j = await (await graph('/me/drive/root:/' + encPath(CFG.ordnerPfad))).json(); return LS.set('basis', {driveId: j.parentReference.driveId, id: j.id}), LS.get('basis'); }catch(e){ if(e.message === 'login') throw e; }
+  /* Geteilter Ordner: als Verknüpfung in „Meine Dateien“ oder in „Für mich freigegeben“ */
+  for(const url of ['/me/drive/root/children?$top=999', '/me/drive/sharedWithMe']){
+    try{
+      const j = await (await graph(url)).json();
+      const f = (j.value || []).find(x => (x.remoteItem ? x.remoteItem.name : x.name) === CFG.ordnerName && x.remoteItem);
+      if(f){ const ri = f.remoteItem; LS.set('basis', {driveId: ri.parentReference.driveId, id: ri.id}); return LS.get('basis'); }
+    }catch(e){ if(e.message === 'login') throw e; }
+  }
+  throw new Error(`Ordner „${CFG.ordnerName}“ nicht gefunden. Bei geteiltem Ordner: in OneDrive „Verknüpfung zu Meine Dateien hinzufügen“.`);
+}
+const itemUrl = p => `/drives/${BASIS.driveId}/items/${BASIS.id}:/${encPath(p)}:`;
+const SRC = {
+  async text(p){
+    if(MODE === 'vorschau') return null;
+    try{ return await (await graph(itemUrl(p) + '/content', {cache: 'no-store'})).text(); }catch(e){ if(e.status === 404) return null; throw e; }
+  },
+  /* Konfliktsicher speichern (Red-Team 09.12.2026, Befund 8): Inhalt zusammen mit eTag lesen, beim Schreiben If-Match senden.
+     Hat jemand die Datei dazwischen geändert, antwortet Graph mit 412 → neu lesen, zusammenführen, nochmal. */
+  async etag(p){ try{ return (await (await graph(itemUrl(p) + '?$select=eTag', {cache: 'no-store'})).json()).eTag || null; }catch(e){ if(e.status === 404) return null; throw e; } },
+  async mitTag(p){
+    if(MODE === 'vorschau') return {text: null, etag: null};
+    const etag = await SRC.etag(p);   /* eTag zuerst: ändert sich die Datei danach, schlägt das Schreiben mit 412 fehl */
+    return {text: etag ? await SRC.text(p) : null, etag};
+  },
+  ifMatchAus: false,
+  async write(p, text, etag){
+    const h = {'Content-Type': 'text/plain; charset=utf-8'}; if(etag && !SRC.ifMatchAus) h['If-Match'] = etag;
+    try{
+      const r = await graph(itemUrl(p) + '/content', {method: 'PUT', headers: h, body: text});
+      try{ return (await r.json()).eTag || null; }catch(e){ return null; }
+    }catch(e){
+      /* 412, obwohl die Datei unverändert ist → der Dienst wertet If-Match hier nicht aus: ohne weiter wie bisher */
+      if(e.status === 412 && h['If-Match'] && await SRC.etag(p).catch(() => null) === etag){ SRC.ifMatchAus = true; return SRC.write(p, text, null); }
+      throw e;
+    }
+  },
+  async json(p){ const t = await SRC.text(p); if(!t) return null; try{ return JSON.parse(t.replace(/^﻿/, '')); }catch(e){ return null; } },
+  logoCache: {},
+  async logo(p, neu){
+    if(MODE === 'vorschau') return '../' + p;
+    if(SRC.logoCache[p] && !neu) return SRC.logoCache[p];
+    try{ const b = await (await graph(itemUrl(p) + '/content')).blob(); return SRC.logoCache[p] = URL.createObjectURL(b); }catch(e){ return ''; }
+  },
+  /* Dokument öffnen: am PC als Datei, sonst in der OneDrive-Ansicht */
+  async open(p){
+    if(MODE === 'vorschau'){ window.open('file:///' + encodeURI(D.wurzel || '').replace(/#/g,'%23') + '/' + encPath(p), '_blank'); return; }
+    const w = window.open('', '_blank');
+    try{ const j = await (await graph(itemUrl(p))).json(); if(w) w.location = j.webUrl; else location.href = j.webUrl; }catch(e){ if(w) w.close(); toast('Datei nicht gefunden'); }
+  }
+};
+
+/* =====================================================================
+   Daten laden und aufbereiten (Logik wie im Cockpit)
+   ===================================================================== */
+let D = {vertraege: [], dateien: [], logos: [], erinnerungen: [], auftraege: [], erledigt: [], offen: [], vergleiche: []};
+let jobs = [], reminders = [], erledigt = [], V = [], LOGOS = {};
+/* Fahrtkosten-Abrechnung je Quartal (cockpit/kinderbetreuung.json): Einträge "JJJJ-Qn" (tage, km, satz, betrag), Eintrag "satz" = Vorgabe */
+let kiba = [];
+/* Eigene Inhaber kommen aus den Daten (daten.js „eigene“), damit keine Namen im öffentlichen Code stehen.
+   Ohne Angabe: die Personen aus dem häufigsten gemeinsamen Inhaber („A & B“). */
+let EIGENE = [''];
+function eigeneBestimmen(){
+  if(Array.isArray(D.eigene) && D.eigene.length){ EIGENE = [...D.eigene.map(String), '']; return; }
+  const n = {}; (D.vertraege || []).forEach(v => { const s = String(v.inhaber || '').trim(); if(/&/.test(s)) n[s] = (n[s] || 0) + 1; });
+  const top = Object.keys(n).sort((a,b) => n[b] - n[a])[0];
+  EIGENE = top ? [top, ...top.split(/\s*&\s*/), ''] : [''];
+}
+function mergeById(local, file){
+  const m = new Map();
+  (file || []).forEach(x => { if(x && x.id != null) m.set(String(x.id), x); });
+  (local || []).forEach(x => {
+    const k = String(x.id), o = m.get(k);
+    if(!o) m.set(k, x);
+    else if(o.ts || x.ts) m.set(k, (x.ts || 0) >= (o.ts || 0) ? {...o, ...x} : {...x, ...o});
+    else m.set(k, {...o, ...x, done: !!(o.done || x.done)});
+  });
+  return [...m.values()].sort((a,b) => (typeof a.id === 'number' && typeof b.id === 'number') ? a.id - b.id : String(a.id).localeCompare(String(b.id)));
+}
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = () => { s.remove(); res(); }; s.onerror = () => { s.remove(); rej(new Error('nicht gefunden: ' + src)); }; document.head.append(s); }); }
+async function ladeDaten(neu){
+  if(MODE === 'vorschau'){
+    await loadScript((BEISPIEL ? '../cockpit/test/beispieldaten.js' : '../cockpit/daten.js') + '?t=' + Date.now());
+    D = window.COCKPIT;
+    jobs = mergeById(LS.get('jobsLokal', []), D.auftraege); reminders = D.erinnerungen || []; erledigt = D.erledigt || [];
+    kiba = mergeById(LS.get('kibaLokal', []), D.kinderbetreuung || []);
+  } else {
+    BASIS = await findeBasis();
+    const seit = Date.now(), hole = n => SRC.json('cockpit/' + n + '.json');
+    /* alles gleichzeitig holen; uebernommen wird erst, wenn alles da ist */
+    const [t, a, e, r, v, k, lauf, lay] = await Promise.all([SRC.text('cockpit/daten.js'), ...['auftraege', 'erinnerungen', 'erledigt', 'vertraege', 'kinderbetreuung'].map(hole), hole('lauf').catch(() => null), layoutHolen()]);
+    if(!t) throw new Error('cockpit/daten.js fehlt im OneDrive-Ordner');
+    const neuD = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+    while(drag) await new Promise(f => setTimeout(f, 200));   /* nicht mitten im Verschieben austauschen */
+    D = neuD; LAYNEU = lay;
+    kiba = mergeById(Array.isArray(k) ? k : [], D.kinderbetreuung || []);
+    jobs = mergeById(a || [], D.auftraege); reminders = mergeById(e || [], D.erinnerungen); erledigt = mergeById(r || [], D.erledigt);
+    LAUF = lauf;
+    if(Array.isArray(v)) D.vertraege = v;   /* vertraege.json ist aktueller als daten.js */
+    ungespeichertes(seit);
+  }
+  aufbereiten();
+  logosLaden(neu);   /* im Hintergrund, der Start wartet nicht auf die Logos */
+}
+/* Aenderungen behalten, die noch nicht oder erst waehrend des Ladens gespeichert wurden */
+function ungespeichertes(seit){
+  for(const n of Object.keys(DATEI)){
+    const l = [...Object.values(GESPEICHERT[n] || {}).filter(g => g.t >= seit).map(g => g.x), ...Object.values(WARTE[n] || {})];
+    if(l.length) DATEI[n][1](mergeById(l, DATEI[n][0]()));
+  }
+}
+function aufbereiten(){
+  eigeneBestimmen();
+  V = (D.vertraege || []).filter(v => v && !v.geloescht).map(v => ({...v, id: String(v.id), kategorie: v.kategorie || 'Sonstiges', anbieter: v.anbieter || '',
+    fremd: !EIGENE.includes(String(v.inhaber || '').trim()), ende: /^(beendet|gekündigt)/i.test(String(v.status || '')), fd: fristOf(v), bd: parseDate(v.beginn),
+    kosten: v.kosten === '' || v.kosten == null || isNaN(Number(v.kosten)) ? null : Number(v.kosten)}));
+  logosSetzen();
+  gesehenStart();
+}
+/* Logos: auf dem Geraet gemerkt (hoechstens einen Tag alt), fehlende kommen im Hintergrund nach */
+const LOGOBILD = {}; let LOGOZEIT = 0;
+function logosSetzen(){
+  LOGOS = {}; (D.logos || []).forEach(l => { if(!l.datei) return;
+    if(MODE === 'vorschau' && !LOGOBILD[l.datei]) LOGOBILD[l.datei] = {url: '../' + l.datei, kachel: false};
+    LOGOS[l.muster.toLowerCase()] = {...l, url: '', kachel: false, ...(LOGOBILD[l.datei] || {})}; });
+}
+async function logosLaden(neu){
+  const alle = [...new Set((D.logos || []).map(l => l.datei).filter(Boolean))], alt = neu || Date.now() - LOGOZEIT > 864e5;
+  const l = alle.filter(p => alt || !LOGOBILD[p] || (MODE === 'vorschau' && !LOGOBILD[p].kachel)); if(!l.length) return;
+  let anders = false, fehlt = false;
+  await Promise.all(l.map(async p => {
+    const url = await SRC.logo(p, alt); if(!url){ fehlt = true; return; }
+    const n = await logoKachel(url), b = LOGOBILD[p] || {}, x = {url: n || url, kachel: !!n, u: ''};
+    if(MODE === 'onedrive'){ try{ x.u = await new Promise(async (ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(await (await fetch(x.url)).blob()); }); }catch(e){} }
+    if(x.u && x.u === b.u) return;   /* unveraendert: Bild stehen lassen */
+    LOGOBILD[p] = x; anders = true;
+  }));
+  if(anders){ logosSetzen(); if(LAYOUT && !drag) render(); }
+  if(MODE !== 'onedrive') return;
+  if(alt && !fehlt) LOGOZEIT = Date.now();
+  SNAP.lege('logos', JSON.stringify({ts: LOGOZEIT, bilder: Object.fromEntries(alle.filter(p => LOGOBILD[p] && LOGOBILD[p].u).map(p => [p, {u: LOGOBILD[p].u, kachel: LOGOBILD[p].kachel}]))})).catch(() => {});
+}
+function fristOf(v){
+  const bis = s => { const m = String(s || '').match(/bis\s+(\d{1,2})\.(\d{1,2})\.(\d{4})/); return m ? new Date(+m[3], m[2]-1, +m[1]) : null; };
+  return bis(v.naechsterTermin) || bis(v.status) || parseDate(v.naechsterTermin);
+}
+/* --- Kündbarkeit (berechnet wie im Cockpit, nur Anzeige): § 309 Nr. 9 BGB, Verträge ab 01.03.2022, ohne Versicherungen --- */
+const RECHT = 'Keine Rechtsberatung – Fristen im Vertrag prüfen.';
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+function addMonths(d, n){ const x = new Date(d.getFullYear(), d.getMonth() + n, 1), last = new Date(x.getFullYear(), x.getMonth() + 1, 0).getDate(); x.setDate(Math.min(d.getDate(), last)); return x; }
+const istVersicherung = v => /versicher/i.test(v.kategorie || '') || /versicher|police|haftpflicht|kasko|rechtsschutz|hausrat|wohngebäude|sterbegeld/i.test(v.art || '');
+const KAT_OHNE_309 = /miet|vermiet|wohnen|immobil|arbeit|beruf|finanz|leasing|familie|kinder/i;
+const ART_OHNE_309 = /miet|pacht|verein|arbeitsvertrag|kredit|darlehen|finanzierung|leasing|bauspar|girokonto|konto|depot|kreditkarte|wohngeld|kindergeld|kita/i;
+function ersteLaufzeitEnde(v){
+  const t = String(v.mindestlaufzeit || '').trim(); if(!t) return null;
+  const d = parseDate(t); if(d) return {d};
+  if(/monatlich|^keine|ohne/i.test(t)) return {monatlich: true};
+  if(!v.bd) return null;
+  let m = t.match(/(\d+)\s*monat/i); if(m) return {d: addDays(addMonths(v.bd, +m[1]), -1)};
+  m = t.match(/(\d+)\s*jahr/i); if(m) return {d: addDays(addMonths(v.bd, 12 * m[1]), -1)};
+  return null;
+}
+function kuendbarkeit(v){
+  if(v.ende) return null;
+  if(istVersicherung(v)) return {typ: 'aus', text: 'Versicherung: § 309 Nr. 9 BGB gilt nicht. Frist laut Police.'};
+  if(KAT_OHNE_309.test(v.kategorie || '') || ART_OHNE_309.test(v.art || '')) return {typ: 'aus', text: 'Vertragsart fällt nicht unter § 309 Nr. 9 BGB (z. B. Miete, Arbeit, Kredit, Leasing, Verein).'};
+  if(!String(v.art || '').trim()) return {typ: 'pruefen', text: 'Vertragsart fehlt – Kündbarkeit prüfen.'};
+  if(!v.bd) return {typ: 'pruefen', text: 'Abschlussdatum (Beginn) fehlt – Kündbarkeit prüfen.'};
+  if(v.bd < new Date(2022, 2, 1)) return {typ: 'alt', text: `Altvertrag (Beginn ${fmt(v.bd)}, vor 01.03.2022): Frist laut Vertrag.`};
+  if(v.bd < new Date(2022, 4, 1)) return {typ: 'pruefen', text: `Beginn ${fmt(v.bd)} kurz nach dem Stichtag 01.03.2022 – Abschlussdatum prüfen (Altvertrag möglich).`};
+  const e = ersteLaufzeitEnde(v), frueh = 'Ende frühestens ' + fmt(addMonths(today, 1));
+  if(e && e.monatlich) return {typ: 'monatlich', kurz: frueh, text: 'Monatlich kündbar (laut Angabe keine Mindestlaufzeit).'};
+  if(!e) return {typ: 'pruefen', kurz: 'Laufzeit fehlt', text: 'Erste Laufzeit unbekannt („Mindestlaufzeit“ fehlt oder ist nicht lesbar) – Kündbarkeit prüfen.'};
+  if(e.d < today) return {typ: 'monatlich', ende: e.d, kurz: frueh, text: `Monatlich kündbar: erste Laufzeit endete am ${fmt(e.d)}, seitdem höchstens 1 Monat Frist (§ 309 Nr. 9 BGB). Frühestes Ende bei Kündigung heute: ${fmt(addMonths(today, 1))}.`};
+  return {typ: 'spaeter', ende: e.d, kurz: `Bis ${fmt(e.d)} gebunden, danach monatlich`, text: `Erste Laufzeit bis ${fmt(e.d)}. Verlängert er sich danach, ist er monatlich kündbar (§ 309 Nr. 9 BGB).`};
+}
+/* Eine kurze Zeile für die Anzeige (Langtext nur bei Bedarf) */
+const kbKurz = k => k.kurz || (k.typ === 'aus' ? (/Versicherung/.test(k.text) ? 'Frist laut Police' : 'Frist laut Vertrag') : k.typ === 'alt' ? 'Altvertrag · Frist laut Vertrag' : /Beginn/.test(k.text) ? 'Beginn fehlt oder prüfen' : 'Angaben fehlen');
+function kbTag(k){
+  if(!k) return '';
+  return k.typ === 'monatlich' ? '<span class="tag t-ok">monatlich kündbar</span>' : k.typ === 'pruefen' ? '<span class="tag t-warn">Kündbarkeit prüfen</span>' : k.typ === 'spaeter' ? '<span class="tag">noch in erster Laufzeit</span>' : '<span class="tag">Frist laut Vertrag</span>';
+}
+/* --- Nächste 90 Tage: Kündigungsfristen, Verlängerungen, berechnetes Ende der ersten Laufzeit (eigene + Fremdverträge getrennt) --- */
+const fristKey = v => { const d = v.fd; return d ? `frist:${v.id}:${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` : ''; };
+const isDone = k => erledigt.some(x => x.id === k && x.done);
+function zeitleiste90(){
+  const bis = addDays(today, 90), ev = [], drin = d => d && d >= today && d <= bis;
+  V.filter(v => !v.ende).forEach(v => {
+    const mitBis = /bis\s+\d/.test(v.naechsterTermin || '') || /bis\s+\d/.test(v.status || '');
+    const k = kuendbarkeit(v), mon = k && k.typ === 'monatlich';
+    if(drin(v.fd) && !isDone(fristKey(v))) ev.push({d: v.fd, typ: mitBis ? 'frist' : 'verl', v, text: mitBis ? 'Kündigungsfrist' : 'Termin: ' + (v.naechsterTermin || ''), mon});
+    const vd = parseDate(v.naechsterTermin);
+    if(mitBis && drin(vd) && (!v.fd || vd.getTime() !== v.fd.getTime())) ev.push({d: vd, typ: 'verl', v, text: 'Verlängerung bzw. Vertragsende', mon});
+    if(k && k.typ === 'spaeter' && drin(k.ende) && !ev.some(e => e.v === v && e.d.getTime() === k.ende.getTime())) ev.push({d: k.ende, typ: 'verl', v, text: 'Erste Laufzeit endet – danach monatlich kündbar (berechnet)'});
+  });
+  return ev.sort((a,b) => a.d - b.d);
+}
+/* Speichern im Hintergrund (16.12.2026): sichern() merkt die Aenderung auf dem Geraet (LS 'warte') und kehrt sofort zurueck, die Oberflaeche
+   wartet nicht. Geschrieben wird nur die betroffene Datei: lesen, nach id zusammenfuehren, mit If-Match schreiben. Was nicht ankam
+   (kein Netz, App geschlossen), bleibt gemerkt und wird beim naechsten Start, bei Rueckkehr in die App oder mit neuem Netz nachgeholt. */
+const DATEI = {auftraege: [() => jobs, x => jobs = x], erinnerungen: [() => reminders, x => reminders = x], erledigt: [() => erledigt, x => erledigt = x], kinderbetreuung: [() => kiba, x => kiba = x]};
+let WARTE = LS.get('warte', {}) || {}, SICHERT = null;
+const GESPEICHERT = {};   /* Datei -> id -> {x, t}: gerade gespeichert; ein gleichzeitig laufendes Laden kennt das evtl. noch nicht */
+const wartend = () => Object.values(WARTE).reduce((n, o) => n + Object.keys(o).length, 0);
+function sichern(name, x){ (WARTE[name] = WARTE[name] || {})[x.id] = x; LS.set('warte', WARTE); return speichern(); }
+function speichern(){
+  if(MODE === 'vorschau'){ WARTE = {}; LS.set('warte', WARTE); LS.set('jobsLokal', jobs.filter(j => j.quelle === 'App')); LS.set('kibaLokal', kiba); return Promise.resolve(true); }
+  if(!SICHERT) SICHERT = (async () => {   /* nur ein Lauf gleichzeitig; was waehrenddessen dazukommt, nimmt die naechste Runde mit */
+    while(wartend()){
+      const fehler = (await Promise.all(Object.keys(WARTE).map(schreibe))).filter(Boolean);
+      if(fehler.length){ toast(fehler.includes('login') ? 'Noch nicht gespeichert: bitte neu anmelden.' : navigator.onLine && !fehler.some(x => /load failed|failed to fetch|network/i.test(x)) ? 'Noch nicht gespeichert, wird nachgeholt: ' + fehler.join(' · ') : 'Kein Netz. Die Änderung wird gespeichert, sobald du wieder online bist.'); return false; }
+    }
+    return true;
+  })().finally(() => { SICHERT = null; SNAP.sichern(); });
+  return SICHERT;
+}
+/* Rueckgabe: '' = gespeichert, sonst Fehlertext */
+async function schreibe(name){
+  const p = 'cockpit/' + name + '.json', [get, set] = DATEI[name] || []; if(!get){ delete WARTE[name]; return ''; }
+  for(let versuch = 1; ; versuch++){
+    try{
+      const {text: alt, etag} = await SRC.mitTag(p);
+      let f = [];
+      /* Datei unlesbar oder falsches Format: nichts schreiben, sonst würde der lokale Stand sie ersetzen */
+      if(alt){ try{ f = JSON.parse(alt.replace(/^﻿/, '')); }catch(e){ throw new Error(name + '.json ist nicht lesbar – nichts geschrieben'); } }
+      if(!Array.isArray(f)) throw new Error(name + '.json hat ein unerwartetes Format – nichts geschrieben');
+      const weg = Object.entries(WARTE[name] || {}).map(([k, x]) => [k, JSON.stringify(x)]);
+      set(mergeById(Object.values(WARTE[name] || {}), mergeById(get(), f)));
+      if(JSON.stringify(get()) !== JSON.stringify(f) && get().length) await SRC.write(p, JSON.stringify(get(), null, 2) + '\n', etag);
+      for(const [k, s] of weg) if(WARTE[name] && JSON.stringify(WARTE[name][k]) === s){ (GESPEICHERT[name] = GESPEICHERT[name] || {})[k] = {x: WARTE[name][k], t: Date.now()}; delete WARTE[name][k]; }   /* inzwischen erneut geaendert: bleibt gemerkt */
+      if(WARTE[name] && !Object.keys(WARTE[name]).length) delete WARTE[name];
+      LS.set('warte', WARTE); return '';
+    }catch(e){
+      if(e.status === 412 && versuch < 3) continue;   /* inzwischen geändert: neu lesen und zusammenführen */
+      return e.status === 412 ? name + '.json wird gerade woanders geändert' : e.message || 'unbekannter Fehler';
+    }
+  }
+}
+
+/* --- Zuordnung, Meldungen (rote Zahl), Aufgaben --- */
+const jobVertrag = j => j.vertragId != null ? V.find(v => v.id === String(j.vertragId)) : null;
+const jobsZu = v => jobs.filter(j => { const x = jobVertrag(j); return x && x.id === v.id; });
+const jobKey = j => `j:${j.id}:${j.erledigtAm || j.ts || ''}`;
+const evKey = (v, e) => `v:${v.id}:${e.datum || ''}:${String(e.text || '').slice(0, 80)}`;
+const meldungen = v => [...jobsZu(v).filter(j => j.done).map(jobKey), ...(Array.isArray(v.verlauf) ? v.verlauf : []).map(e => evKey(v, e))];
+let gesehen = new Set(LS.get('gesehen', []) || []);
+function gesehenStart(){
+  if(LS.get('gesehen', null)) return;
+  V.forEach(v => {
+    jobsZu(v).filter(j => j.done && (j.ts || j.id) < today.getTime()).forEach(j => gesehen.add(jobKey(j)));
+    (v.verlauf || []).filter(e => (parseDate(e.datum) || 0) < today).forEach(e => gesehen.add(evKey(v, e)));
+  });
+  LS.set('gesehen', [...gesehen]);
+}
+const ungelesen = v => meldungen(v).filter(k => !gesehen.has(k));
+function alsGesehen(v){ meldungen(v).forEach(k => gesehen.add(k)); LS.set('gesehen', [...gesehen]); }
+/* Anfrage aus einer Aufgabe (zuAufgabe = "j:<id>" oder "r:<id>"): gehoert zu dieser Aufgabe, solange sie offen ist */
+function aufgabeOffen(k){ const id = String(k || '').slice(2), r = k && k[0] === 'r' && reminders.find(x => String(x.id) === id), j = k && k[0] === 'j' && jobs.find(x => String(x.id) === id); return !!((r && !r.done) || (j && !j.zuAufgabe && duAufgabe(j))); }
+const anfragenZu = k => jobs.filter(j => j.zuAufgabe === k).sort((a, b) => b.id - a.id);
+const frageZu = x => x && x.mailFrage && x.mailFrage.am ? x.mailFrage : null;   /* gesendete Mail gefunden, Erledigung unklar (mails_gesendet.ps1) */
+function duAufgabe(j){
+  if(!j.done) return j.rueckfrage && !j.antwort ? 'Rückfrage beantworten' : '';
+  if(j.nutzerErledigt || (j.zuAufgabe && aufgabeOffen(j.zuAufgabe))) return '';
+  if(typeof j.todo === 'string') return j.todo;
+  const a = Array.isArray(j.aktionen) ? j.aktionen : [];
+  /* Titel der Aktion statt eines allgemeinen Textes, sonst sehen mehrere Aufgaben eines Vertrags gleich aus */
+  const tt = t => { const x = a.find(y => y.typ === t); return x && (String(x.titel || '').replace(/^\d+\.\s*/, '').trim() || (t === 'mail' ? 'Mail prüfen und senden' : 'Im Kundenportal erledigen')); };
+  if(tt('mail')) return tt('mail');
+  if(tt('portal')) return tt('portal');
+  return '';
+}
+const duJobs = () => jobs.filter(j => duAufgabe(j));
+const badgeOf = v => ungelesen(v).length;
+const duOf = v => jobsZu(v).filter(j => duAufgabe(j)).length;
+
+/* --- Logos --- */
+/* Passen mehrere Logos (z. B. Marke und Mutterfirma in Klammern), gilt das zuerst genannte, bei Gleichstand das laengere Muster - nie die Ladereihenfolge */
+const anbieterInfo = name => { const n = String(name || '').toLowerCase(), pos = x => n.indexOf(String(x.muster).toLowerCase());
+  const l = (D.logos || []).filter(x => x.muster && pos(x) >= 0).sort((a, b) => pos(a) - pos(b) || b.muster.length - a.muster.length)[0];
+  return l ? LOGOS[l.muster.toLowerCase()] || l : null; };
+function farbe(s){ let h = 0; for(const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return `linear-gradient(165deg, hsl(${h} 58% 58%), hsl(${(h + 18) % 360} 52% 38%))`; }
+/* Symbole als kleine SVG-Strichzeichnungen (24er Raster) */
+const ICO = {
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  spark: '<path d="M12 2.5c.5 4.6 2.4 6.9 7.5 7.5-5.1.6-7 2.9-7.5 7.5-.5-4.6-2.4-6.9-7.5-7.5 5.1-.6 7-2.9 7.5-7.5z"/><path d="M19 15.5c.2 1.8 1 2.7 3 3-2 .3-2.8 1.2-3 3-.2-1.8-1-2.7-3-3 2-.3 2.8-1.2 3-3z"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  phone: '<path d="M6 3h3l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  photo: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="9.5" r="1.8"/><path d="m21 15.5-5-5L6.5 20"/>',
+  send: '<path d="M21 3 10.5 13.5"/><path d="M21 3l-6.8 18-3.7-7.5L3 9.8z"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 7 8.5 6 8.5-6"/>',
+  doc: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 9.2-9.2M16.5 6.5l3 3M14 9l2 2"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+  x: '<path d="M7 7l10 10M17 7 7 17"/>'
+};
+const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
+const KAT_ICON = [['Miet','🏠'],['Vermiet','🏢'],['Wohnen','🏠'],['Finanz','💶'],['Arbeit','💼'],['Familie','👪'],['Versicher','🛡️'],['Energie','⚡'],['Telekom','📱'],['Fahrzeug','🚗']];
+/* Logos einheitlich als quadratische Kachel: farbige Logos randlos, freigestellte oder weisse auf ihren Inhalt
+   zugeschnitten und gleich gross auf Weiss. Klappt das nicht, bleibt das Originalbild. */
+async function logoKachel(url){
+  try{
+    let src = url;
+    const b = await (await fetch(url)).blob();
+    if(/svg/.test(b.type)) src = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(b); });
+    const im = new Image(); await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = src; });
+    const w = im.naturalWidth, h = im.naturalHeight; if(!w || !h) return null;
+    const N = 160, mk = n => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
+    const t = mk(N), tx = t.getContext('2d', {willReadFrequently: true}); tx.drawImage(im, 0, 0, N, N);
+    const d = tx.getImageData(0, 0, N, N).data, px = (x, y) => { const i = (y * N + x) * 4; return [d[i], d[i+1], d[i+2], d[i+3]]; };
+    const weiss = p => p[0] > 244 && p[1] > 244 && p[2] > 244, e = 5, m = N >> 1;
+    const rand = [px(m, e), px(m, N - 1 - e), px(e, m), px(N - 1 - e, m)];
+    const S = 256, c = mk(S), x = c.getContext('2d'); x.imageSmoothingQuality = 'high';
+    const farbig = rand.every(p => p[3] > 240) && !rand.every(weiss) && Math.abs(w / h - 1) < .05;
+    if(farbig){ const p = rand[2]; x.fillStyle = `rgb(${p[0]},${p[1]},${p[2]})`; x.fillRect(0, 0, S, S); x.drawImage(im, 0, 0, S, S); }
+    else{
+      let x0 = N, y0 = N, x1 = -1, y1 = -1;
+      for(let yy = 0; yy < N; yy++) for(let xx = 0; xx < N; xx++){ const p = px(xx, yy); if(p[3] > 24 && !weiss(p)){ x0 = Math.min(x0, xx); x1 = Math.max(x1, xx); y0 = Math.min(y0, yy); y1 = Math.max(y1, yy); } }
+      if(x1 < 0) return null;
+      const sx = x0 / N * w, sy = y0 / N * h, sw = (x1 - x0 + 1) / N * w, sh = (y1 - y0 + 1) / N * h, f = S * .74 / Math.max(sw, sh);
+      x.fillStyle = '#fff'; x.fillRect(0, 0, S, S); x.drawImage(im, sx, sy, sw, sh, (S - sw * f) / 2, (S - sh * f) / 2, sw * f, sh * f);
+    }
+    return await new Promise(ok => c.toBlob(o => ok(o ? URL.createObjectURL(o) : null), 'image/png'));
+  }catch(err){ return null; }
+}
+function iconInner(v){
+  const a = anbieterInfo(v.anbieter), url = a && a.url;
+  const kat = (KAT_ICON.find(([k]) => String(v.kategorie || '').includes(k)) || [0, '📄'])[1];
+  const ini = `<span class="ini" style="background:${farbe(v.kategorie || 'Vertrag')}"${url ? ' hidden' : ''}>${kat}</span>`;   // ohne Logo: Symbol der Kategorie
+  return ini + (url ? `<img${a.kachel ? ' class="kachel"' : ''} src="${esc(url)}" alt="" onerror="this.previousElementSibling.hidden=false;this.remove()">` : '');
+}
+/* Symbol einer Aufgabe: Vertrag, sonst der im Text genannte Anbieter, sonst Haken */
+function iconAufg(v, text){
+  if(v) return iconInner(v);
+  const a = anbieterInfo(text); return a && a.url ? `<img${a.kachel ? ' class="kachel"' : ''} src="${esc(a.url)}" alt="">` : ico('check');
+}
+
+/* =====================================================================
+   Anordnung (Startbildschirm): Liste aus Vertrags-ids und Ordnern {t:'f', id, name, ids:[]}
+   Gespeichert in cockpit/app_layout.json (OneDrive, für alle Geräte gleich) bzw. im Browser (Vorschau)
+   ===================================================================== */
+let LAYOUT = null;
+const kurzObjekt = o => String(o || '').split(/[,(]/)[0].trim();
+const KAT_NAME = {'Telekommunikation-Abos': 'Telefon & Abos', 'Arbeit-Beruf': 'Arbeit', 'Familie-Kinder': 'Familie', 'Miethaus': 'Wohnen (Miete)'};
+function standardOrdner(v){
+  if(v.fremd) return 'Fremdverträge';
+  if(v.ende) return 'Beendet';
+  if(v.objekt) return kurzObjekt(v.objekt);
+  return KAT_NAME[v.kategorie] || v.kategorie;
+}
+function standardLayout(){
+  const items = [], f = {};
+  /* Ordner zu Objekten (Immobilien) zuerst, größte zuerst – ohne feste Namen im Code */
+  const objekte = {}; V.forEach(v => { if(v.objekt && !v.fremd && !v.ende){ const n = kurzObjekt(v.objekt); objekte[n] = (objekte[n] || 0) + 1; } });
+  const order = Object.keys(objekte).sort((a,b) => objekte[b] - objekte[a]);
+  V.slice().sort((a,b) => a.anbieter.localeCompare(b.anbieter, 'de')).forEach(v => {
+    const n = standardOrdner(v);
+    if(!f[n]){ f[n] = {t: 'f', id: 'f' + Math.random().toString(36).slice(2, 8), name: n, ids: []}; items.push(f[n]); }
+    f[n].ids.push(v.id);
+  });
+  const rank = x => { const i = order.indexOf(x.name); return x.name === 'Beendet' ? 98 : x.name === 'Fremdverträge' ? 99 : i >= 0 ? i : 10; };
+  return {v: 1, items: items.sort((a,b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'de'))};
+}
+/* Neue Verträge einsortieren, gelöschte entfernen */
+function layoutAbgleichen(){
+  const ids = new Set(V.map(v => v.id)), drin = new Set();
+  LAYOUT.items = LAYOUT.items.filter(x => {
+    if(typeof x === 'string'){ if(!ids.has(x) || drin.has(x)) return false; drin.add(x); return true; }
+    x.ids = x.ids.filter(i => ids.has(i) && !drin.has(i)); x.ids.forEach(i => drin.add(i)); return true;
+  });
+  V.filter(v => !drin.has(v.id)).forEach(v => {
+    const n = standardOrdner(v), f = LAYOUT.items.find(x => x.t === 'f' && x.name === n);
+    if(f) f.ids.push(v.id); else LAYOUT.items.push(v.id);
+  });
+}
+let LAYOUT_TAG = null;   /* eTag der Anordnung beim Laden (Befund 8: kein blindes Überschreiben) */
+let LAYNEU = null, LAYNR = 0;   /* mitgeladene Anordnung; LAYNR zaehlt eigene Aenderungen */
+async function layoutHolen(){
+  const nr = LAYNR, x = await SRC.mitTag('cockpit/app_layout.json'); let l = null;
+  try{ l = x.text ? JSON.parse(x.text.replace(/^﻿/, '')) : null; }catch(e){}
+  return {l, tag: x.etag, nr};
+}
+async function ladeLayout(vor){
+  let l = null;
+  if(MODE === 'onedrive'){
+    const x = vor || await layoutHolen();
+    /* waehrend des Ladens selbst umsortiert: eigene Anordnung behalten */
+    if(LAYOUT && vor && (EDIT || vor.nr !== LAYNR)){ layoutAbgleichen(); return; }
+    LAYOUT_TAG = x.tag; l = x.l;
+  }
+  if(!l) l = LS.get('layout', null);
+  LAYOUT = l && Array.isArray(l.items) ? l : standardLayout();
+  layoutAbgleichen();
+}
+async function speichereLayout(){
+  LS.set('layout', LAYOUT); LAYNR++;
+  if(MODE !== 'onedrive') return;
+  try{ LAYOUT_TAG = await SRC.write('cockpit/app_layout.json', JSON.stringify(LAYOUT, null, 2) + '\n', LAYOUT_TAG); SNAP.sichern(); }
+  catch(e){
+    if(e.status === 412){ toast('Die Anordnung wurde inzwischen auf einem anderen Gerät geändert – neu geladen. Bitte die letzte Änderung wiederholen.'); await ladeLayout().catch(() => {}); render(); return; }
+    toast('Anordnung nicht gespeichert: ' + e.message);
+  }
+}
+const vById = id => V.find(v => v.id === id);
+
+/* =====================================================================
+   Darstellung
+   ===================================================================== */
+let EDIT = false, OPENF = null;
+/* --- Personen: je Inhaber ein Knopf; ausgeblendete Personen werden auf dem Geraet gemerkt --- */
+let AUS = new Set(LS.get('aus', []) || []);
+const gemeinsam = () => EIGENE.find(n => /&/.test(n)) || '';
+const person = v => String(v.inhaber || '').trim() || gemeinsam();
+const sichtbar = v => !!v && !AUS.has(person(v));
+/* Kosten heute wie im Cockpit: aktive, schon begonnene Vertraege plus gekuendigte, die noch laufen */
+const laeuftHeute = v => { const s = String(v.status || '').toLowerCase(), e = parseDate(v.status) || parseDate(v.naechsterTermin);
+  if(v.kosten == null) return false; if(s.includes('gekündigt')) return !!e && e >= today; return /^(aktiv|neu)/.test(s) && !/^aktiv\?/.test(s) && (!v.bd || v.bd <= today); };
+const kostenHeute = vs => vs.filter(laeuftHeute).reduce((s, v) => s + v.kosten, 0);
+const PFARBE = ['#7ee0a1', '#8ab8ff', '#ffb86b', '#d9a8f5', '#9aa4b5'];
+function personen(){   /* eigene vor fremden, dann nach Kosten; die Farbe bleibt beim Ausblenden gleich */
+  const g = new Map(); V.forEach(v => { const p = person(v); if(!g.has(p)) g.set(p, []); g.get(p).push(v); });
+  return [...g].map(([p, vs]) => ({p, aus: AUS.has(p), fremd: vs[0].fremd, k: kostenHeute(vs)})).sort((a, b) => a.fremd - b.fremd || b.k - a.k || a.p.localeCompare(b.p, 'de')).map((x, i) => ({...x, c: PFARBE[i % PFARBE.length]}));
+}
+const balkenHtml = () => { const l = personen(); return l.length < 2 ? '' : l.filter(x => !x.aus && x.k > 0).map(x => `<i style="background:${x.c};flex:${x.k} 1 0"></i>`).join(''); };
+function namenHtml(){
+  const l = personen(); if(l.length < 2) return '';
+  return l.sort((a, b) => a.aus - b.aus)   /* eingeblendete zuerst */
+    .map(x => `<button class="nm" data-k="p:${esc(x.p)}" data-person="${esc(x.p)}" aria-pressed="${!x.aus}"><b><i style="background:${x.c}"></i>${esc(x.p === gemeinsam() ? 'Gemeinsam' : x.p.split(/\s+/)[0])}</b><small>${eur(x.k)}</small></button>`).join('');
+}
+/* --- Zeitstrahl: offene Aufgaben (ohne Datum = "Offen"), Erinnerungen, Vorgaenge und Vertragstermine der naechsten 90 Tage --- */
+function zeitEintraege(){
+  const l = [];
+  duJobs().sort((a, b) => (b.ts || b.id) - (a.ts || a.id)).forEach(j => { const d = parseDate(duAufgabe(j)); l.push({k: 'j:' + j.id, d: d && d >= today ? d : null, v: jobVertrag(j), t: j.titel, s: (frageZu(j) ? 'Mail gefunden – erledigt? ' : '') + duAufgabe(j)}); });
+  termineListe().filter(t => !t.frist && t.n <= 90).forEach(t => l.push(t.rem ? {k: 'r:' + t.rem.id, d: t.d, v: t.v, t: t.text, s: (frageZu(t.rem) ? 'Mail gefunden – erledigt? ' : '') + t.text} : {k: 'o:' + t.text, d: t.d, v: vorgangVertrag((D.offen || []).find(o => o.titel === t.text) || {}), t: t.text, s: t.text}));
+  zeitleiste90().forEach(e => l.push({k: evKeyZ(e), d: e.d, v: e.v, t: '', s: evName(e)}));
+  l.forEach(x => { const n = x.v ? kurzName(x.v) + ': ' : ''; if(n && x.s.startsWith(n)) x.s = x.s.slice(n.length); });   /* Name steht schon in der ersten Zeile */
+  return l.filter(x => !x.v || sichtbar(x.v)).sort((a, b) => (a.d ? +a.d : 0) - (b.d ? +b.d : 0));
+}
+function zeitHtml(){
+  const g = new Map(); zeitEintraege().forEach(x => { const k = x.d ? String(+x.d) : 'offen'; if(!g.has(k)) g.set(k, []); g.get(k).push(x); });
+  return [...g].map(([k, l]) => {
+    const n = k === 'offen' ? null : days(l[0].d), tag = n === null ? `Offen (${l.length})` : n === 0 ? 'Heute' : n === 1 ? 'Morgen' : n < 0 ? `Überfällig, ${fmt(l[0].d).slice(0, 6)}` : fmt(l[0].d).slice(0, n > 300 ? 10 : 6);
+    return `<div class="zt${n !== null && n <= 3 ? ' rot' : n === null || n <= 14 ? ' gelb' : ''}" data-k="t:${k}"><div class="zd">${tag}<i></i></div><div class="zk${l.length < 3 ? ' n' + l.length : ''}">${l.map(x =>
+      `<button class="ze" data-k="${esc(x.k)}" data-ziel="${esc(x.k)}"${x.v ? ` data-zv="${esc(x.v.id)}"` : ''}><span class="ic">${iconAufg(x.v, x.t)}</span><span class="zx"><span class="z1"><span>${esc(x.v ? kurzName(x.v) : x.t)}</span>${x.v && x.v.kosten ? `<span class="zp">${eur(x.v.kosten)}</span>` : ''}</span><span class="z2">${esc(x.v || x.s !== x.t ? x.s : x.k.startsWith('r:') ? 'Erinnerung' : 'Vorgang')}</span></span></button>`).join('')}</div></div>`;
+  }).join('');
+}
+/* Aufgabenfenster: was zu tun ist, bis wann, Schritte, Knoepfe, warum. Schluessel wie im Zeitstrahl:
+   j:<Auftrag>, r:<Erinnerung>, o:<Vorgang>, v:<Vertrag>:<frist|verl>:<Zeit>. Felder schritte/warum/aktionen/auftrag kommen aus den JSON-Dateien. */
+const evName = e => e.typ === 'frist' ? 'Kündigungsfrist' : /erste Laufzeit/i.test(e.text) ? 'Bindung endet' : /^Termin/.test(e.text) ? 'Termin' : 'Verlängerung';
+const evKeyZ = e => `v:${e.v.id}:${e.typ}:${+e.d}`;
+function openAufgabe(k){
+  const art = k[0], id = k.slice(2), rein = t => String(t).replace(/\*\*|`/g, '');
+  let x = null, v = null, d = null, titel = '', schritte = [], warum = '', hinter = '', fertig = '', extra = '';
+  if(art === 'j'){ x = jobs.find(j => String(j.id) === id); if(!x) return false;
+    v = jobVertrag(x); titel = duAufgabe(x) || x.titel; schritte = x.schritte || []; warum = x.warum || ''; hinter = x.ergebnis || '';
+    if(!x.done && x.rueckfrage) extra = `<div class="row"><b>Rückfrage:</b> ${esc(x.rueckfrage)}${x.antwort ? `<div class="m">Deine Antwort: ${esc(x.antwort)}</div>` : `<textarea data-antw="${esc(x.id)}" placeholder="Antwort an Claude"></textarea><button class="btn" data-antwbtn="${esc(x.id)}">Antwort senden</button>`}</div>`;
+    if(x.done && duAufgabe(x)) fertig = `<button data-du="${esc(x.id)}">✓ Habe ich erledigt</button>`;
+  } else if(art === 'r'){ x = reminders.find(r => String(r.id) === id); if(!x) return false;
+    v = vById(String(x.ref)); d = parseDate(x.datum); titel = x.text; schritte = x.schritte || []; warum = x.warum || '';
+    fertig = `<button class="${x.done ? 'sec2' : ''}" data-rem="${esc(x.id)}">${x.done ? 'Rückgängig' : '✓ Erledigt'}</button>`;
+  } else if(art === 'o'){ x = (D.offen || []).find(o => o.titel === id); if(!x) return false;
+    v = vorgangVertrag(x); d = parseDate(x.frist); titel = x.titel; schritte = (x.todos || []).map(rein); warum = 'Laufender Vorgang mit mehreren offenen Punkten.';
+  } else { const e = zeitleiste90().find(y => evKeyZ(y) === k); if(!e) return false;
+    v = e.v; d = e.d; const kb = kuendbarkeit(v), n = evName(e), gek = /gekündigt/i.test(v.status || '');
+    titel = gek ? 'Vertragsende' : n === 'Kündigungsfrist' ? 'Behalten oder kündigen?' : n === 'Bindung endet' ? 'Erste Laufzeit endet' : n === 'Termin' ? 'Termin im Vertrag' : 'Vertrag verlängert sich';
+    schritte = gek ? ['Nichts zu kündigen, der Vertrag ist schon gekündigt.', 'Nach dem Ende die Schlussrechnung prüfen.']
+      : n === 'Kündigungsfrist' ? [`Kündigen: Die Kündigung muss bis ${fmt(d)} beim Anbieter sein.`, 'Behalten: nichts tun, der Vertrag läuft weiter.', 'Unsicher? Auf der Startseite nach unten wischen und Claude Alternativen suchen lassen.']
+      : n === 'Bindung endet' ? [`Du musst nichts tun. Ab ${fmt(d)} kannst du monatlich kündigen.`, 'Wer wechseln will, sucht jetzt schon Alternativen.']
+      : n === 'Termin' ? [v.naechsterTermin] : [v.fd && v.fd >= today ? `Kündigen geht noch bis ${fmt(v.fd)}.` : 'Die Kündigungsfrist dafür ist vorbei.', 'Ohne Kündigung läuft der Vertrag weiter.'];
+    if(n !== 'Termin') warum = [v.naechsterTermin ? 'Eingetragen: ' + v.naechsterTermin : '', kb && kb.text].filter(Boolean).join(' · ');
+  }
+  ansicht('aufgabe', k);
+  const mf = (art === 'j' || art === 'r') && fertig && !(art === 'r' && x.done) ? frageZu(x) : null, anf = anfragenZu(k);
+  if(mf) extra = `<div class="row"><b>Mail vom ${esc(mf.am)} gefunden:</b> „${esc(mf.betreff)}“<div class="m">${mf.genau ? 'Die vorbereitete Mail ist raus. Ist die Aufgabe damit erledigt?' : 'Sie ging an diese Adresse, hat aber einen anderen Betreff. Ist die Aufgabe damit erledigt?'}</div><div class="akt"><button data-mailja="${esc(k)}">Ja, erledigt</button><button class="sec2" data-mailnein="${esc(k)}">Nein, noch offen</button></div></div>` + extra;
+  const kLink = art === 'v' && /^https:\/\/[^\s"'<>]+$/i.test(String(v.kuendigungsLink || '').trim()) ? String(v.kuendigungsLink).trim() : '', zu = art === 'r' && x.auftrag ? jobs.find(j => String(j.id) === String(x.auftrag)) : null;
+  const akt = (art === 'j' || art === 'r' ? aktionenHtml(x) : '') + (kLink ? `<div class="akt"><a href="${esc(kLink)}" target="_blank" rel="noopener noreferrer">Kündigungsbutton ↗</a></div>` : '') + (art === 'r' && v && v.id === KIBA_ID ? '<div class="akt"><button data-kiba>Quartal abrechnen öffnen</button></div>' : '') + (zu ? `<div class="akt"><button class="sec2" data-aufg="j:${esc(zu.id)}">Dazu vorbereitet: ${esc(duAufgabe(zu) || zu.titel)}</button></div>` : '');
+  openSheet(`<div><h2>Aufgabe</h2><div class="k">${v ? esc(kurzName(v)) : 'ohne Vertrag'}</div></div>`,
+    `<div class="sec"><h3>Das ist zu tun</h3><div class="card"><div class="row auf">${d ? terminTag(d) : ''}<b class="at">${esc(titel)}</b>${schritte.length ? `<ol>${schritte.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}</div>${extra}${akt ? `<div class="row">${akt}</div>` : ''}${fertig ? `<div class="row"><div class="akt">${fertig}</div></div>` : ''}</div></div>` +
+    (anf.length ? `<div class="sec"><h3>Deine Anfragen dazu</h3><div class="card">${anf.map(j => `<div class="row"><b>${esc(String(j.text || j.titel).split('\n')[0])}</b><div>${j.done ? `<span class="tag t-ok">erledigt ${esc(j.erledigtAm || '')}</span>` : j.rueckfrage && !j.antwort ? '<span class="tag t-du">Rückfrage</span>' : `<span class="tag t-cl">${esc(laufText(j))}</span>`}</div>${j.ergebnis ? `<div style="margin-top:4px">${esc(j.ergebnis)}</div>` : ''}${!j.done && j.rueckfrage ? `<div style="margin-top:6px"><b>Rückfrage:</b> ${esc(j.rueckfrage)}</div>${j.antwort ? `<div class="m">Deine Antwort: ${esc(j.antwort)}</div>` : `<textarea data-antw="${esc(j.id)}" placeholder="Antwort an Claude"></textarea><button class="btn" data-antwbtn="${esc(j.id)}">Antwort senden</button>`}` : ''}${aktionenHtml(j)}</div>`).join('')}</div></div>` : '') +
+    (warum ? `<div class="sec"><h3>Warum</h3><div class="card"><div class="row">${esc(warum)}</div></div></div>` : '') +
+    (hinter ? `<div class="sec"><h3>Hintergrund</h3><div class="card"><div class="row">${esc(hinter)}</div></div></div>` : '') +
+    (v ? `<div class="sec"><div class="card"><div class="row r90" data-v="${esc(v.id)}"><div class="ic">${iconInner(v)}</div><div class="t"><b>${esc(kurzName(v))}</b><span class="m">Zum Vertrag mit allen Unterlagen</span></div><span class="m">›</span></div></div></div>` : ''));
+  if(anf.length){ anf.forEach(j => { if(j.done) gesehen.add(jobKey(j)); }); LS.set('gesehen', [...gesehen]); }
+  SHEETV = OFFENV = v ? v.id : null;
+  return true;
+}
+const vorgangVertrag = o => V.find(v => v.ordner && o.ordner && (o.ordner + '/').startsWith(String(v.ordner).replace(/\/$/, '') + '/'));
+/* Umsortieren mit weicher Bewegung: alte Lage merken, neu zeichnen, von dort an den neuen Platz gleiten */
+function weich(tun){
+  const alle = () => [...document.querySelectorAll('#namen [data-k], #zeit .zt, #zeit .ze, #grid .app')], key = e => e.dataset.k || e.dataset.id || e.dataset.f, alt = new Map(alle().map(e => [key(e), e.getBoundingClientRect()]));
+  tun(); if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const o = {duration: 420, easing: 'cubic-bezier(.32,.72,0,1)'};
+  alle().forEach(e => {
+    if(e.classList.contains('zt')) return;   /* Gruppen selbst nicht bewegen, sonst verschieben sich die Karten doppelt */
+    const a = alt.get(key(e)), n = e.getBoundingClientRect();
+    if(!a) e.animate([{opacity: 0, transform: 'scale(.85)'}, {opacity: 1, transform: 'none'}], o);
+    else if(Math.abs(a.left - n.left) > 1 || Math.abs(a.top - n.top) > 1) e.animate([{transform: `translate(${a.left - n.left}px, ${a.top - n.top}px)`}, {transform: 'none'}], o);
+  });
+}
+function appHtml(x){
+  if(typeof x === 'string'){
+    const v = vById(x); if(!v) return '';
+    const n = badgeOf(v), du = duOf(v);
+    return `<div class="app${v.fremd ? ' fremd' : ''}${v.ende ? ' ende' : ''}" data-id="${esc(v.id)}"><div class="ic">${iconInner(v)}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : du ? `<span class="badge du">${du}</span>` : ''}</div><div class="lbl">${esc(symbolName(v))}${telArt(v)}</div></div>`;
+  }
+  const vs = x.ids.map(vById).filter(v => v && (EDIT || sichtbar(v)));
+  const n = vs.reduce((s, v) => s + badgeOf(v), 0), du = vs.reduce((s, v) => s + duOf(v), 0);
+  return `<div class="app folder" data-f="${esc(x.id)}"><div class="ic">${vs.slice(0, 9).map(v => `<span class="mini">${iconInner(v)}</span>`).join('')}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : du ? `<span class="badge du">${du}</span>` : ''}</div><div class="lbl">${esc(x.name)}</div></div>`;
+}
+function kurzName(v){
+  const n = String(v.anbieter).replace(/\s*\((.*?)\)\s*/g, ' ').replace(/\b(GmbH|AG|SE|VVaG|a\.G\.|eG|KG)\b\.?/g, '').replace(/\s+/g, ' ').trim();
+  return /[A-Za-zÄÖÜäöü0-9]/.test(n) ? n : String(v.art || 'Vertrag').split(/[\s(,/–-]+/).filter(Boolean).slice(0, 2).join(' ');
+}
+/* Name unter dem Symbol: hoechstens rund 44 Zeichen, an einer Wortgrenze gekuerzt */
+function symbolName(v){
+  const n = kurzName(v); if(n.length <= 44) return n;
+  return n.slice(0, 40).replace(/[\s\/,–-]+\S*$/, '') + ' …';
+}
+/* Mehrere Vertraege desselben Telefonanbieters: zweite Zeile unter dem Symbol nennt Handy oder Festnetz */
+function telArt(v){
+  if(!/Telekommunikation/.test(v.kategorie) || V.filter(x => x.kategorie === v.kategorie && kurzName(x) === kurzName(v)).length < 2) return '';
+  const t = /Mobilfunk|Handy/i.test(v.art) ? 'Handy' : /Festnetz|DSL|Internet|Kabel|Glasfaser/i.test(v.art) ? 'Festnetz' : '';
+  return t && `<br><span class="tel">${t}</span>`;
+}
+function render(){
+  document.body.classList.toggle('edit', EDIT);
+  $('#grid').innerHTML = LAYOUT.items.filter(x => EDIT || (typeof x === 'string' ? sichtbar(vById(x)) : !x.ids.length || x.ids.some(i => sichtbar(vById(i))))).map(appHtml).join('');
+  $('#balken').innerHTML = balkenHtml(); $('#namen').innerHTML = namenHtml(); $('#zeit').innerHTML = zeitHtml();
+  const du = duJobs().length, termine = termineListe().filter(t => t.n <= 14).length;
+  const heute = new Date(), kal = `<div class="calic"><b>${heute.toLocaleDateString('de-DE', {weekday: 'short'})}</b><span>${heute.getDate()}</span></div>`;
+  $('#dock').innerHTML = [
+    ['du', ico('check'), 'Für dich', du], ['termine', kal, 'Termine', termine], ['scan', ico('camera'), 'Scannen', 0]   /* Suche und Anfrage an Claude: nach unten wischen; Auftragsliste: unten in Fuer dich */
+  ].map(([k, i, l, n]) => `<div class="app d-${k}" data-dock="${k}"><div class="ic">${i}${n ? `<span class="badge${k === 'du' ? ' du' : ''}">${n}</span>` : ''}</div><div class="lbl">${l}</div></div>`).join('');
+  if(!render.intro && LAYOUT.items.length){ render.intro = true; const g = $('#grid'); [...g.children].forEach((el, i) => el.style.animationDelay = Math.min(i, 24) * 22 + 'ms'); g.classList.add('intro'); setTimeout(() => g.classList.remove('intro'), 1400); }
+  const neu = V.reduce((s, v) => s + badgeOf(v), 0);
+  const da = V.filter(sichtbar), eig = da.filter(v => !v.fremd), basis = eig.length ? eig : da;
+  $('#hSub').innerHTML = `<span class="chip">${basis.filter(v => !v.ende).length} aktiv</span><span class="chip">${eur(kostenHeute(basis))} / Monat</span>${neu ? `<span class="chip neu"><i></i>${neu} neu</span>` : ''}<button class="stand" id="bReload" title="Neu laden" aria-label="${standText(D.stand)}, neu laden">${standText(D.stand)} <i class="dreh">↻</i></button>${MODE === 'vorschau' ? `<span class="chip">${BEISPIEL ? 'Testmodus' : 'Vorschau'}</span>` : ''}`;
+  if(OPENF) renderFolder();
+}
+function renderFolder(){
+  const f = LAYOUT.items.find(x => x.id === OPENF);
+  if(!f){ closeFolder(); return; }
+  $('#folName').innerHTML = EDIT ? `<input class="fname" id="folInput" value="${esc(f.name)}">` : `<div class="fname">${esc(f.name)}</div>`;
+  $('#folBox').innerHTML = f.ids.filter(i => EDIT || sichtbar(vById(i))).map(appHtml).join('') || '<div style="opacity:.8;padding:10px">Leer</div>';
+  $('#fol').classList.add('on');
+  const box = $('#folBox'); box.classList.remove('lang'); box.classList.toggle('lang', box.scrollHeight > box.clientHeight + 1);
+  $('#folHint').textContent = EDIT ? 'Symbol aus dem Feld ziehen = aus dem Ordner nehmen' : '';
+  const inp = $('#folInput'); if(inp) inp.onchange = () => { f.name = inp.value.trim() || f.name; speichereLayout(); render(); };
+}
+function openFolder(id){
+  OPENF = id; document.body.classList.add('fol-on'); renderFolder();
+}
+function closeFolder(){ OPENF = null; document.body.classList.remove('fol-on'); $('#fol').classList.remove('on'); }
+
+/* --- Sheet (Detailseite und Listen) --- */
+/* Home-Bildschirm-App auf dem iPhone: reserviert iOS unten schon einen Streifen (sichtbare Höhe deutlich
+   kleiner als der Bildschirm), braucht das Dock keinen zusätzlichen Abstand für die Home-Leiste. */
+function appHoehe(){
+  const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches, st = document.documentElement.style;
+  document.documentElement.classList.toggle('iosapp', !!navigator.standalone);
+  const voll = innerHeight >= innerWidth ? screen.height : screen.width;
+  /* Deckt die Seite die Statusleiste mit ab (oben > 0), zaehlt jede fehlende Hoehe; sonst gehen rund 60 Punkte fuer die Statusleiste ab */
+  const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-top)';
+  document.body.appendChild(p); const oben = p.offsetHeight; p.remove();
+  if(sa && voll - innerHeight > (oben ? 20 : 80)) st.setProperty('--dockB', '8px'); else st.removeProperty('--dockB');
+}
+appHoehe(); addEventListener('resize', appHoehe); addEventListener('orientationchange', () => setTimeout(appHoehe, 300));
+/* "2026-12-11 09:57" ->"Stand heute, 09:57" / "gestern" / "10.12., 09:57" */
+function standText(s){
+  const m = String(s || '').match(/(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}:\d{2}))?/); if(!m) return s ? 'Stand ' + esc(s) : '';
+  const d = new Date(+m[1], m[2] - 1, +m[3]), h = new Date(); h.setHours(0, 0, 0, 0);
+  const t = Math.round((h - d) / 864e5), tag = t === 0 ? 'heute' : t === 1 ? 'gestern' : `${m[3]}.${m[2]}.`;
+  return `Stand ${tag}${m[4] ? ', ' + m[4] : ''}`;
+}
+/* Zurueck: gemerkte Fenster samt Scrollstelle. merken() vor dem Weitergehen, zurueck() oeffnet das vorige wieder. */
+let VIEW = null, NAV = [];
+function merken(){
+  if($('#sheet').classList.contains('on') && VIEW) NAV.push({...VIEW, y: $('#sBody').scrollTop}); else NAV = [];
+}
+function ansicht(k, id, vid){
+  VIEW = {k, id, vid};
+  while(NAV.length && NAV[NAV.length - 1].k === k && NAV[NAV.length - 1].id === id) NAV.pop();
+}
+function zurueck(){
+  const n = NAV.pop(); if(!n){ closeSheet(); return; }
+  if(n.k === 'vertrag') openVertrag(n.id);
+  else if(n.k === 'aufgabe') openAufgabe(n.id);
+  else if(n.k === 'vgl'){ openVergleich(n.id, n.vid); SHEETV = n.vid; }
+  else openDock(n.k);
+  $('#sBody').scrollTop = n.y;
+}
+/* rechts = eigener Knopf statt Fertig; dann gibt es links immer den Pfeil (ohne vorheriges Fenster schliesst er) */
+function openSheet(head, body, rechts){
+  SHEETV = null;
+  const offen = $('#sheet').classList.contains('on');
+  $('#sHead').innerHTML = (NAV.length || rechts ? '<button class="zur" id="sZur" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' : '') + head + (rechts || '<button class="x" id="sClose">Fertig</button>'); $('#sBody').innerHTML = body; $('#sBody').scrollTop = 0;
+  if(offen) for(const el of [$('#sHead'), $('#sBody')]){ el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }   /* Inhalt wechselt: sanft einblenden */
+  $('#home').style.setProperty('--scrollY', scrollY + 'px'); $('#sheet').classList.add('on'); document.body.classList.add('sheet-on'); if($('#sClose')) $('#sClose').onclick = closeSheet;
+  if($('#sZur')) $('#sZur').onclick = zurueck;
+}
+function closeSheet(){ NAV = []; VIEW = null; $('#sheet').classList.remove('on'); document.body.classList.remove('sheet-on'); render(); }
+/* Fenster am Kopf nach unten ziehen = schließen (wie in iOS) */
+(() => {
+  const sh = $('#sheet'), s = sh.querySelector('.s'); let y0 = null, dy = 0, t0 = 0;
+  s.addEventListener('touchstart', e => {
+    if(innerWidth >= 700 || !e.target.closest('.grab, #sHead') || e.target.closest('button, a, input')) return;
+    y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); sh.classList.add('drag');
+  }, {passive: true});
+  addEventListener('touchmove', e => { if(y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); s.style.transform = `translateY(${dy}px)`; }, {passive: true});
+  addEventListener('touchend', () => {
+    if(y0 === null) return; y0 = null; sh.classList.remove('drag'); s.style.transform = '';
+    if(dy > 120 || (dy > 40 && dy / (Date.now() - t0) > .5)) closeSheet();
+  });
+})();
+/* Ein-Klick-Ziele aus Aufträgen (können aus fremden Mails stammen): nur Anbieter aus logos.json (domain/login) gelten als bekannt.
+   Fremde Ziele werden sichtbar markiert und erst nach Rückfrage geöffnet (Red-Team 09.12.2026, Befund 2). */
+const hostOf = u => { try{ return new URL(u).hostname.toLowerCase(); }catch(e){ return ''; } };
+function bekannterHost(host){
+  host = String(host || '').toLowerCase().replace(/\.$/, ''); if(!host) return false;
+  const ds = (D.logos || []).flatMap(l => [l.domain, hostOf(safeUrl(l.login))]).filter(Boolean).map(d => String(d).toLowerCase().replace(/^www\./, ''));
+  return ds.some(d => host === d || host.endsWith('.' + d));
+}
+const fremdMarke = host => ` <span class="tag t-warn">⚠ unbekannte Adresse: ${esc(host || '?')}</span>`;
+function aktionenHtml(j){
+  const a = Array.isArray(j.aktionen) ? j.aktionen : [];
+  const btn = a.map((x, i) => {
+    if(x.typ === 'mail'){
+      const q = []; if(x.cc) q.push('cc=' + encodeURIComponent(x.cc)); if(x.betreff) q.push('subject=' + encodeURIComponent(x.betreff)); if(x.text) q.push('body=' + encodeURIComponent(x.text));
+      const hosts = [x.an, x.cc].join(',').split(/[,;\s]+/).filter(s => s.includes('@')).map(s => s.split('@').pop().toLowerCase());
+      const fremd = hosts.filter(h => !bekannterHost(h));
+      return `<a${x.gesendetAm ? ' class="sec2"' : ''} href="mailto:${encodeURIComponent(x.an || '').replace(/%40/g,'@')}?${q.join('&')}"${fremd.length ? ` data-fremd="${esc(fremd.join(', '))}"` : ''}>${ico('mail')} ${x.gesendetAm ? `✓ Gesendet ${esc(String(x.gesendetAm).slice(0, 10))}: ` : ''}${esc(x.titel || 'Mail')}${fremd.length ? fremdMarke(fremd.join(', ')) : ''}</a>`;
+    }
+    if(x.typ === 'datei' && x.pfad) return `<button class="sec2" data-open="${esc(x.pfad)}">${ico('doc')} ${esc(x.titel || 'Datei')}</button>`;
+    if(x.typ === 'tel' && x.nr) return `<a href="tel:${esc(String(x.nr).replace(/[^\d+]/g, ''))}">${ico('phone')} ${esc(x.titel || x.nr)}</a>`;
+    if((x.typ === 'portal' || x.typ === 'link') && safeUrl(x.url)){
+      const h = hostOf(safeUrl(x.url)), fremd = !bekannterHost(h);
+      return `<a class="sec2" href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener noreferrer"${fremd ? ` data-fremd="${esc(h)}"` : ''}>${ico(x.typ === 'portal' ? 'key' : 'link')} ${esc(x.titel || 'Link')}${fremd ? fremdMarke(h) : ''}</a>`;
+    }
+    return '';
+  }).join('');
+  const hin = a.filter(x => x.typ === 'hinweis').map(x => `<div class="hinweis">${ico('bulb')}${esc(x.text)}</div>`).join('');
+  return (btn ? `<div class="akt">${btn}</div>` : '') + hin;
+}
+/* k = Schluessel fuers Aufgabenfenster, haken = Attribut des Kreises (data-rem/data-du), leer = Pfeil */
+function aufgZeile({k, v, text, such, d, haken, neu, frage, weg}){
+  const a = v ? anbieterInfo(v.anbieter) : anbieterInfo(such || text), name = v ? kurzName(v) : a ? a.muster : 'Ohne Vertrag', n = d ? days(d) : null;
+  let s = String(text); for(const p of [name, a && a.muster]) if(p && s.toLowerCase().startsWith(p.toLowerCase() + ': ')){ s = s.slice(p.length + 2); break; }
+  const wann = n === null ? '' : `<span class="dt${n <= 3 ? ' rot' : n <= 14 ? ' gelb' : ''}">${fmt(d).slice(0, 6)} · ${n < 0 ? 'überfällig' : n === 0 ? 'heute' : n === 1 ? 'morgen' : `in ${n} Tagen`}</span>`;
+  return `<div class="row az${weg ? ' weg' : ''}" data-aufg="${esc(k)}"><span class="ic">${iconAufg(v, such || text)}</span><button class="vt" data-aufg="${esc(k)}"><b>${neu ? '<span class="neu">neu</span>' : ''}${esc(name)}</b><span class="rt">${esc(s)}</span>${wann}${frage ? '<span class="dt gelb">Mail gefunden – erledigt?</span>' : ''}${weg ? `<span class="m">${esc(weg)}</span>` : ''}</button>${haken ? `<button class="hk" ${haken} aria-pressed="${!!weg}" aria-label="Erledigt: ${esc(s)}"></button>` : '<span class="pf" aria-hidden="true">›</span>'}</div>`;
+}
+const autoErledigt = () => [...jobs.filter(j => j.erledigtDurch && j.nutzerErledigt).map(j => ({j, ts: j.ts, z: () => aufgZeile({k: 'j:' + j.id, v: jobVertrag(j), text: j.todo || j.titel, haken: `data-du="${esc(j.id)}"`, weg: j.erledigtDurch})})),
+  ...reminders.filter(r => r.erledigtDurch && r.done).map(r => ({ts: r.ts, z: () => aufgZeile({k: 'r:' + r.id, v: vById(String(r.ref)), text: r.text, haken: `data-rem="${esc(r.id)}"`, weg: r.erledigtDurch})}))].filter(x => Date.now() - (x.ts || 0) < 14 * 864e5).sort((a, b) => b.ts - a.ts);
+const jobZeile = j => { const t = duAufgabe(j), d = parseDate(t); return aufgZeile({k: 'j:' + j.id, v: jobVertrag(j), text: t, such: j.titel + ' ' + t, d: d && d >= today ? d : null, haken: j.done ? `data-du="${esc(j.id)}"` : '', frage: frageZu(j), neu: j.done && !gesehen.has(jobKey(j))}); };
+/* Stand der Bearbeitung (16.12.2026): Der Waechter am PC startet Claude nach jedem Versand und schreibt cockpit/lauf.json.
+   Solange ein frischer Auftrag offen ist, sieht die App alle 20 s nach und holt das Ergebnis von selbst. */
+let LAUF = null, FRAGT = false;
+const beiClaude = j => !j.done && (!j.rueckfrage || j.antwort), frisch = j => beiClaude(j) && Date.now() - (j.ts || 0) < 60 * 60e3;
+function laufText(j){
+  if(WARTE.auftraege && WARTE.auftraege[j.id]) return 'Wird gesendet …';
+  const l = LAUF || {}, alt = Date.now() - (l.ts || 0);
+  if(l.status === 'arbeitet' && alt < 45 * 60e3 && (!(l.ids || []).length || l.ids.includes(String(j.id)))) return 'Claude arbeitet daran';
+  if(l.status === 'anmeldung' && l.ts > (j.ts || 0)) return 'Wartet: Claude am PC anmelden';
+  if(l.status === 'fehler' && (l.ids || []).includes(String(j.id)) && l.ts > (j.ts || 0)) return 'Hat noch nicht geklappt';
+  return Date.now() - (j.ts || 0) < 5 * 60e3 ? 'Gesendet, Claude startet gleich' : 'Wartet auf den PC';
+}
+async function nachsehen(){
+  if(FRAGT || STARTET || MODE !== 'onedrive' || document.visibilityState !== 'visible' || !jobs.some(frisch) || wartend()) return;
+  FRAGT = true;
+  try{
+    const vorher = new Map(jobs.filter(beiClaude).map(j => [String(j.id), j])), stand = JSON.stringify(LAUF);
+    const [a, l] = await Promise.all([SRC.json('cockpit/auftraege.json'), SRC.json('cockpit/lauf.json')]);
+    if(!Array.isArray(a)) return;
+    jobs = mergeById(jobs, a); LAUF = l;
+    const fertig = jobs.filter(j => vorher.has(String(j.id)) && !beiClaude(j));
+    if(fertig.length){ start.last = Date.now(); await start(); toast(fertig[0].done ? 'Claude ist fertig: ' + fertig[0].titel : 'Claude hat eine Rückfrage: ' + fertig[0].titel); }
+    if((fertig.length || JSON.stringify(LAUF) !== stand) && VIEW && (VIEW.k === 'claude' || VIEW.k === 'aufgabe') && ![...document.querySelectorAll('#sBody textarea')].some(x => x.value.trim() || x === document.activeElement)){
+      const y = $('#sBody').scrollTop; if(VIEW.k === 'aufgabe') openAufgabe(VIEW.id); else openDock('claude'); $('#sBody').scrollTop = y; }
+  }catch(e){ /* kein Netz: beim naechsten Mal */ }finally{ FRAGT = false; }
+}
+setInterval(nachsehen, 20e3);
+function jobHtml(j, mitVertrag){
+  const du = duAufgabe(j), v = jobVertrag(j);
+  const tag = du ? `<span class="tag t-du">Du: ${esc(du)}</span>` : j.done ? `<span class="tag t-ok">erledigt ${esc(j.erledigtAm || '')}</span>` : `<span class="tag t-cl">${esc(laufText(j))}</span>`;
+  const neu = j.done && !gesehen.has(jobKey(j)) ? '<span class="neu">neu</span>' : '';
+  let h = `<div class="row" data-job="${esc(j.id)}"><div class="jk">${neu}<b>${esc(j.titel)}</b>${mitVertrag && v ? ` <span class="m">· ${esc(kurzName(v))}</span>` : ''}<div>${tag}</div></div><div class="jd">`;
+  if(j.ergebnis) h += `<div style="margin-top:4px">${esc(j.ergebnis)}</div>`;
+  if(!j.done && j.rueckfrage){
+    h += `<div style="margin-top:6px"><b>Rückfrage:</b> ${esc(j.rueckfrage)}</div>`;
+    h += j.antwort ? `<div class="m">Deine Antwort: ${esc(j.antwort)}</div>` : `<textarea data-antw="${esc(j.id)}" placeholder="Antwort an Claude"></textarea><button class="btn" data-antwbtn="${esc(j.id)}">Antwort senden</button>`;
+  }
+  h += aktionenHtml(j);
+  if(du && j.done) h += `<div class="akt"><button class="sec2" data-du="${esc(j.id)}">✓ Habe ich erledigt</button></div>`;
+  return h + '</div></div>';
+}
+/* --- Vergleiche (JSON aus den Vertragsordnern, über daten.js) inkl. Cashback --- */
+function vergleicheZu(v){
+  return (D.vergleiche || []).filter(c => c.daten && ((String(c.daten.vertragId || '') === String(v.id)) || (v.ordner && c.ordner && (c.ordner === v.ordner || c.ordner.startsWith(String(v.ordner).replace(/\/$/, '') + '/')))));
+}
+/* Vergleichsdatei (JSON) zu einem Pfad: wird als lesbare Ansicht geoeffnet, nie als Rohdatei in OneDrive */
+const vglIndex = p => (D.vergleiche || []).findIndex(c => c.daten && c.datei === String(p || '').replace(/\\/g, '/'));
+const num = x => (x === null || x === undefined || x === '' || isNaN(Number(x))) ? null : Number(x);
+function openVergleich(i, vid){
+  const c = (D.vergleiche || [])[i]; if(!c || !c.daten) return; const x = c.daten;
+  const base = num(x.aktuell && x.aktuell.preisMonat), list = (Array.isArray(x.angebote) ? x.angebote : []).slice();
+  const mitGesamt = list.some(a => num(a.gesamt) !== null);
+  const spar = a => { const p = num(a.preisMonat); if(base === null || p === null) return null; return (base - p) * 12 - (num(a.einmalig) || 0) + (num(a.bonus) || 0) + (num(a.cashback) || 0); };
+  list.sort((a, b) => mitGesamt ? (num(a.gesamt) ?? 1e9) - (num(b.gesamt) ?? 1e9) : (spar(b) ?? -1e9) - (spar(a) ?? -1e9));
+  const cbAny = list.some(a => num(a.cashback) > 0);
+  let b = '';
+  if(x.aktuell) b += `<div class="sec"><h3>Aktuell</h3><div class="card"><div class="row"><b>${esc(x.aktuell.anbieter || '')}</b> ${esc(x.aktuell.tarif || '')}${base !== null ? `<div>${eur(base)} / Monat</div>` : ''}${x.aktuell.details ? `<div class="m">${esc(x.aktuell.details)}</div>` : ''}</div></div></div>`;
+  if(x.empfehlung) b += `<div class="sec"><h3>Empfehlung</h3><div class="card"><div class="row">${ico('spark')} ${esc(x.empfehlung)}${num(x.ersparnisJahr) ? `<div><span class="tag t-ok">spart ca. ${eur(num(x.ersparnisJahr))} im Jahr</span></div>` : ''}</div></div></div>`;
+  b += `<div class="sec"><h3>Angebote (${list.length})</h3><div class="card">${list.map(a => {
+    const s = spar(a), cb = num(a.cashback), link = safeUrl(a.link), cbl = safeUrl(a.cashbackLink);
+    const kv = [['Preis', num(a.preisMonat) !== null ? eur(num(a.preisMonat)) + ' / Monat' + (a.preisHinweis ? ' · ' + a.preisHinweis : '') : ''], ['Einmalig', num(a.einmalig) ? eur(num(a.einmalig)) : ''], ['Bonus', num(a.bonus) ? '−' + eur(num(a.bonus)) : ''], ['Laufzeit', a.laufzeit], [x.gesamtLabel || 'Gesamt', num(a.gesamt) !== null ? eur(num(a.gesamt)) : '']].filter(r => r[1]);
+    return `<div class="row">${a.empfohlen ? '<span class="tag t-ok">empfohlen</span>' : ''}${cb > 0 ? `<span class="tag t-cb">${eur(cb)} Cashback</span>` : ''}<div><b>${esc(a.anbieter || '')}</b> ${esc(a.tarif || '')}</div>${a.leistung ? `<div class="m">${esc(a.leistung)}</div>` : ''}
+      ${kv.map(([k, w]) => `<div class="kv"><span>${esc(k)}</span><span>${esc(w)}</span></div>`).join('')}
+      ${!mitGesamt && s !== null ? `<div class="kv"><span>Ersparnis 1. Jahr</span><span class="${s >= 0 ? 'plus' : 'minus'}">${eur(s)}</span></div>` : ''}
+      ${a.hinweis ? `<div class="m">${esc(a.hinweis)}</div>` : ''}${cb > 0 && a.cashbackHinweis ? `<div class="m">Cashback: ${esc(a.cashbackHinweis)}</div>` : ''}
+      <div class="akt">${link ? `<a class="sec2" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${ico('link')} Zum Tarif</a>` : ''}${cb > 0 && cbl ? `<a href="${esc(cbl)}" target="_blank" rel="noopener noreferrer">${ico('spark')} Über ${esc(a.cashbackPortal || 'Shoop')} abschließen</a>` : ''}</div></div>`;
+  }).join('')}</div>${cbAny ? '<div class="recht">Cashback nur bei Abschluss direkt über den Portal-Link; Auszahlung meist nach einigen Monaten. In der Ersparnis eingerechnet.</div>' : ''}</div>`;
+  if(Array.isArray(x.schritte) && x.schritte.length) b += `<div class="sec"><h3>Nächste Schritte</h3><div class="card">${x.schritte.map((s, k) => `<div class="row">${k + 1}. ${esc(s)}</div>`).join('')}</div></div>`;
+  if(x.hinweis) b += `<div class="recht">${esc(x.hinweis)}</div>`;
+  if(Array.isArray(x.quellen) && x.quellen.length) b += `<div class="sec"><h3>Quellen</h3><div class="card files">${x.quellen.filter(q => safeUrl(q.url)).map(q => `<a href="${esc(safeUrl(q.url))}" target="_blank" rel="noopener noreferrer">${esc(q.titel || q.url)} ↗</a>`).join('')}</div></div>`;
+  if(vid) b += `<div class="akt"><button class="sec2" data-v="${esc(vid)}">‹ Zurück zum Vertrag</button></div>`;
+  ansicht('vgl', i, vid);
+  openSheet(`<div class="ic">${ico('search')}</div><div><h2>${esc(x.titel || c.titel)}</h2><div class="k">Vergleich${x.datum ? ' · ' + fmt(parseDate(x.datum)) : ''}</div></div>`, b);
+  klappKategorien('vgl', ['Aktuell', 'Empfehlung', 'Angebote', 'Nächste Schritte']);
+}
+/* --- Quartalsabrechnung (Fahrtkosten): Tage je Monat eintippen, Betrag sehen, je Quartal speichern --- */
+const KIBA_ID = 'Kinderbetreuung|Betreuungsvereinbarung';
+const MONATE = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+const kibaVorgabe = () => { const x = kiba.find(z => z.id === 'satz') || {}; return {km: Number(x.km) || 0, satz: Number(x.satz) || 0.30, geprueftAm: x.geprueftAm || ''}; };
+const kibaQ = d => `${d.getFullYear()}-Q${Math.floor(d.getMonth() / 3) + 1}`;
+const kibaBetrag = (tage, km, satz) => Math.round(tage.reduce((a, t) => a + (Number(t) || 0), 0) * km * 2 * satz * 100) / 100;
+const kibaListe = () => kiba.filter(x => /^\d{4}-Q[1-4]$/.test(String(x.id))).sort((a,b) => String(b.id).localeCompare(String(a.id)));
+const zahl = n => Number(n).toLocaleString('de-DE');
+let kibaSel = null;
+function kibaHtml(v){
+  if(v.id !== KIBA_ID) return '';
+  const vor = kibaVorgabe();
+  if(!kibaSel) kibaSel = kibaQ(addDays(today, -45));   /* das Quartal, das gerade endet oder zuletzt geendet hat */
+  const opts = []; for(let i = 0; i < 8; i++) opts.push(kibaQ(new Date(today.getFullYear(), today.getMonth() - 3 * i, 1)));
+  if(!opts.includes(kibaSel)) opts.push(kibaSel);
+  const e = kiba.find(x => x.id === kibaSel) || {};
+  const m0 = (Number(kibaSel.slice(6)) - 1) * 3;
+  const tage = Array.isArray(e.tage) ? e.tage : ['', '', ''];
+  const km = e.km != null ? e.km : vor.km, satz = e.satz != null ? e.satz : vor.satz;
+  const liste = kibaListe(), jahre = {};
+  liste.forEach(x => { const j = String(x.id).slice(0, 4); jahre[j] = (jahre[j] || 0) + (Number(x.betrag) || 0); });
+  const n = tage.reduce((a, t) => a + (Number(t) || 0), 0);
+  return `<div class="sec"><h3>Quartal abrechnen</h3><div class="card">
+    <div class="row kv"><span>Quartal</span><select class="kin" id="kibaQ">${opts.map(o => `<option value="${o}"${o === kibaSel ? ' selected' : ''}>${o.replace('-', ' ')}${kiba.some(x => x.id === o) ? ' ✓' : ''}</option>`).join('')}</select></div>
+    ${[0,1,2].map(i => `<div class="row kv"><span>Tage ${MONATE[m0 + i]}</span><input class="kin" type="number" min="0" max="31" step="1" inputmode="numeric" data-kt="${i}" value="${esc(tage[i] ?? '')}"></div>`).join('')}
+    <div class="row kv"><span>km einfach</span><input class="kin" type="number" min="0" step="1" inputmode="numeric" id="kibaKm" value="${esc(km)}"></div>
+    <div class="row kv"><span>€ je km</span><input class="kin" type="number" min="0" step="0.01" inputmode="decimal" id="kibaSatz" value="${esc(satz)}"></div>
+    <div class="row"><div class="kv"><span>Zu überweisen</span><b id="kibaSum" style="font-size:20px">${eur(kibaBetrag(tage, km, satz))}</b></div>
+      <div class="m"><span id="kibaWeg">${zahl(n)} Tage × ${zahl(km)} km × 2 × ${eur(Number(satz))}</span> · ${e.id ? 'gespeichert' + (e.am ? ' am ' + esc(String(e.am).split(',')[0]) : '') : 'noch nicht gespeichert'}${vor.geprueftAm ? ' · Satz geprüft am ' + fmt(parseDate(vor.geprueftAm)) : ''}</div></div>
+    </div><button class="btn" id="kibaSave">Speichern</button>
+    ${liste.length ? `<div class="card" style="margin-top:10px">${liste.map(x => `<div class="row kv"><span>${esc(String(x.id).replace('-', ' '))} · ${(x.tage || []).map(zahl).join(' + ')} Tage</span><span>${eur(Number(x.betrag) || 0)}</span></div>`).join('')}${Object.keys(jahre).sort().reverse().map(j => `<div class="row kv"><span>Summe ${j}</span><span><b>${eur(jahre[j])}</b></span></div>`).join('')}</div>` : ''}
+  </div>`;
+}
+function kibaLesen(){
+  const tage = [0,1,2].map(i => Math.max(0, Number($(`#sBody [data-kt="${i}"]`).value) || 0));
+  return {tage, km: Math.max(0, Number($('#kibaKm').value) || 0), satz: Math.max(0, Number($('#kibaSatz').value) || 0)};
+}
+function kibaRechnen(){
+  const x = kibaLesen(), n = x.tage.reduce((a, t) => a + t, 0);
+  $('#kibaSum').textContent = eur(kibaBetrag(x.tage, x.km, x.satz));
+  $('#kibaWeg').textContent = `${zahl(n)} Tage × ${zahl(x.km)} km × 2 × ${eur(x.satz)}`;
+}
+function kibaBinden(v){
+  if(!$('#kibaSave')) return;
+  $('#kibaQ').onchange = e => { kibaSel = e.target.value; openVertrag(v.id); };
+  $('#sBody').querySelectorAll('input.kin').forEach(el => el.oninput = kibaRechnen);
+  $('#kibaSave').onclick = async e => {
+    if(e.currentTarget.disabled) return;
+    const x = kibaLesen();
+    if(!x.km || !x.satz){ toast('Kilometer und Satz dürfen nicht leer sein.'); return; }
+    e.currentTarget.disabled = true;
+    let k = kiba.find(z => z.id === kibaSel);
+    if(!k){ k = {id: kibaSel}; kiba.push(k); }
+    Object.assign(k, x, {betrag: kibaBetrag(x.tage, x.km, x.satz), am: new Date().toLocaleString('de-DE'), ts: Date.now()});
+    const betrag = k.betrag, q = kibaSel.replace('-', ' ');
+    sichern('kinderbetreuung', k); openVertrag(v.id);
+    toast(`${q} gespeichert: ${eur(betrag)} zu überweisen` + (MODE === 'vorschau' ? ' (Vorschau: nur hier).' : '.'));
+  };
+}
+/* Kategorien in den Fenstern auf- und zuklappen; der Zustand wird je Fenster und Kategorie auf dem Geraet gemerkt.
+   offen = Kategorien, die ohne gemerkten Zustand offen sind. */
+const KLPF = '<svg class="kv2" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+/* Symbole vor den Abschnitten des Vertragsfensters: [Farbe, Zeichnung] */
+const KSYM = {
+  'Für dich zu tun': ['#34c759', '<path d="M20 6 9 17l-5-5"/>'],
+  'Quartal abrechnen': ['#30b0c7', '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/>'],
+  'Vertrag': ['#0a84ff', '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>'],
+  'Kündigung': ['#ff3b30', '<path d="M14 4H6.5a1.5 1.5 0 0 0-1.5 1.5v13A1.5 1.5 0 0 0 6.5 20H14"/><path d="M10 12h10M17 9l3 3-3 3"/>'],
+  'Erinnerungen': ['#ff9500', '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'],
+  'Verlauf': ['#8e8e93', '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'],
+  'Vergleiche': ['#af52de', '<path d="M12 4v16M8 20h8M5 7h14"/><path d="M5 7l-2.5 6a2.5 2.5 0 0 0 5 0zM19 7l-2.5 6a2.5 2.5 0 0 0 5 0z"/>'],
+  'Aufträge an Claude': ['#5e5ce6', ICO.spark],
+  'Dokumente': ['#32ade6', '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v7a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5z"/>']
+};
+/* merk: eigener Speicher statt Geraetespeicher (Vertragsfenster: beim Oeffnen alles zu, gilt nur solange es offen ist); sym: Symbole zeigen */
+function klappKategorien(fenster = '', offen = ['Für dich zu tun'], merk = null, sym = false){
+  const st = merk || LS.get('klapp', {}) || {};
+  /* Neues immer oben: neue Eintraege zuerst in ihrer Kategorie; die Kategorien selbst behalten ihren Platz */
+  const body = $('#sBody'), secs = [...body.querySelectorAll(':scope > .sec')], neuIn = x => !!x.querySelector('.neu');
+  secs.forEach(s => s.querySelectorAll('.card').forEach(c => { const n = [...c.children].filter(neuIn); if(n.length) c.prepend(...n); }));
+  $('#sBody').querySelectorAll('.sec').forEach(s => {
+    const h = s.querySelector(':scope > h3'); if(!h) return;
+    const t = h.textContent.replace(/\s*\(\d+\)\s*$/, '').trim(), tk = t.replace(/ · .*/, ''), key = (fenster ? fenster + ':' : '') + tk, rest = [...s.children].filter(x => x !== h);
+    const rows = s.querySelectorAll('.card > .row:not(.m), .card.files > a').length, kv = [...s.querySelectorAll('.row.kv')].find(r => r.firstElementChild.textContent === 'Kosten');
+    const kurz = t === 'Vertrag' ? (kv ? kv.lastElementChild.textContent : '') : t === 'Kündigung' ? ((s.querySelector('.tag') || {}).textContent || '') : t === 'Aktuell' ? (s.textContent.match(/[\d.,]+\s€ \/ Monat/) || [''])[0] : ['Quartal abrechnen', 'Empfehlung', 'Neuer Auftrag'].includes(t) ? '' : String(rows);
+    const auf = key in st ? st[key] : offen.includes(tk);
+    const b = document.createElement('div'); b.className = 'kb'; b.hidden = !auf; rest.forEach(x => b.append(x));
+    h.innerHTML = `<button class="klk" aria-expanded="${auf}">${sym && KSYM[tk] ? `<span class="kic" style="background:${KSYM[tk][0]}"><svg viewBox="0 0 24 24" aria-hidden="true">${KSYM[tk][1]}</svg></span>` : ''}<span class="kt">${esc(t)}</span>${b.querySelector('.neu') ? '<span class="kp" title="neu"></span>' : ''}<span class="ks">${esc(kurz)}</span>${KLPF}</button>`;
+    s.classList.add('kl'); s.append(b);
+    h.firstChild.onclick = e => { const k = e.currentTarget, a = k.getAttribute('aria-expanded') !== 'true'; k.setAttribute('aria-expanded', a); b.hidden = !a; if(merk){ merk[key] = a; return; } const x = LS.get('klapp', {}) || {}; x[key] = a; LS.set('klapp', x); };
+  });
+  /* einzelne Aufträge: Titel und Aufgabe sichtbar, der Rest auf Tipp */
+  $('#sBody').querySelectorAll('.row[data-job]').forEach(r => {
+    const k = r.querySelector(':scope > .jk'), d = r.querySelector(':scope > .jd'); if(!k || !d || !d.childNodes.length || d.querySelector('textarea')) return;
+    const b = document.createElement('button'); b.className = 'klk kj'; b.setAttribute('aria-expanded', 'false'); b.innerHTML = `<span class="kh">${k.innerHTML}</span>${KLPF}`;
+    k.replaceWith(b); d.hidden = true; b.onclick = () => { d.hidden = !d.hidden; b.setAttribute('aria-expanded', String(!d.hidden)); };
+  });
+}
+let OFFENV = null, VKLAPP = {id: null, st: {}};
+function openVertrag(id){
+  const v = vById(id); if(!v) return;
+  /* Abschnitte: neu geoeffnet alles zu; bleibt das Fenster offen (Nachladen, Zurueck), bleibt Aufgeklapptes offen */
+  if(!($('#sheet').classList.contains('on') && VKLAPP.id === v.id)) VKLAPP = {id: v.id, st: {}};
+  OFFENV = v.id; ansicht('vertrag', v.id);
+  const neuKeys = new Set(ungelesen(v));
+  const vj = jobsZu(v).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
+  const du = vj.filter(j => duAufgabe(j)), rest = vj.filter(j => !duAufgabe(j));
+  const facts = [['Anbieter', kurzName(v) === v.anbieter || !/[A-Za-z0-9]/.test(v.anbieter) ? '' : v.anbieter], ['Kategorie', v.kategorie], ['Art', v.art], ['Inhaber', v.inhaber], ['Objekt', v.objekt], ['Nummer', v.nummer], ['Status', v.status], ['Beginn', v.beginn], ['Kündigungsfrist', v.kuendigungsfrist], ['Nächster Termin', v.naechsterTermin], ['Kosten', v.kosten != null && v.kosten !== '' ? eur(Number(v.kosten)) + ' / Monat' : '']].filter(r => r[1]);
+  const verlauf = (Array.isArray(v.verlauf) ? v.verlauf : []).slice().reverse().sort((a, b) => String(b.datum || '').localeCompare(String(a.datum || '')));
+  const rem = reminders.filter(r => String(r.ref) === v.id && !r.done);
+  const files = (D.dateien || []).filter(f => v.ordner && f.p.startsWith(String(v.ordner).replace(/\/$/, '') + '/')).sort((a,b) => String(b.d).localeCompare(String(a.d)));
+  const a = anbieterInfo(v.anbieter), web = a && (safeUrl(a.login) || (a.domain ? 'https://www.' + a.domain + '/' : ''));
+  const kb = kuendbarkeit(v), kLink = /^https:\/\/[^\s"'<>]+$/i.test(String(v.kuendigungsLink || '').trim()) ? String(v.kuendigungsLink).trim() : '';
+  let b = '';
+  if(du.length) b += `<div class="sec"><h3>Für dich zu tun</h3><div class="card">${du.map(j => jobHtml(j)).join('')}</div></div>`;
+  b += kibaHtml(v);
+  b += `<div class="sec"><h3>Vertrag</h3><div class="card">${facts.map(([k, x]) => `<div class="row kv"><span>${k}</span><span>${esc(x)}</span></div>`).join('')}${v.notiz ? `<div class="row">${esc(v.notiz)}</div>` : ''}${web ? `<div class="row"><a href="${esc(web)}" target="_blank" rel="noopener noreferrer">${a.login ? 'Zum Login' : 'Webseite'} ${esc(a.domain || '')} ↗</a></div>` : ''}</div></div>`;
+  if(kb || kLink) b += `<div class="sec"><h3>Kündigung</h3><div class="card"><div class="row">${kb ? `${kbTag(kb)} <span>${esc(kbKurz(kb))}</span>` : ''}${kLink ? `<div class="akt"><a href="${esc(kLink)}" target="_blank" rel="noopener noreferrer">Kündigungsbutton ↗</a></div>` : ''}${kb ? `<details class="mehr"><summary>Details</summary>${esc(kb.text)}</details>` : ''}</div></div><div class="recht">⚖ Keine Rechtsberatung</div></div>`;
+  if(rem.length) b += `<div class="sec"><h3>Erinnerungen</h3><div class="card">${rem.map(r => `<div class="row" data-aufg="r:${esc(r.id)}">${terminTag(parseDate(r.datum))} <span class="rt">${esc(r.text)}</span>${remKnopf(r)}</div>`).join('')}</div></div>`;
+  if(verlauf.length) b += `<div class="sec"><h3>Verlauf</h3><div class="card">${verlauf.map(e => `<div class="row">${neuKeys.has(evKey(v, e)) ? '<span class="neu">neu</span>' : ''}<span class="m">${fmt(parseDate(e.datum))}</span><div>${esc(e.text)}</div></div>`).join('')}</div></div>`;
+  const vgl = vergleicheZu(v).sort((a, b) => String(b.daten.datum || '').localeCompare(String(a.daten.datum || '')));
+  if(vgl.length) b += `<div class="sec"><h3>Vergleiche</h3><div class="card">${vgl.map(c => { const an = c.daten.angebote || [], cb = Math.max(0, ...an.map(a => num(a.cashback) || 0)); return `<div class="row" data-cmp="${D.vergleiche.indexOf(c)}"><b>${esc(c.titel)}</b>${cb > 0 ? ` <span class="tag t-cb">bis ${eur(cb)} Cashback</span>` : ''}<div class="m">${an.length} Angebote${c.daten.datum ? ' · ' + fmt(parseDate(c.daten.datum)) : ''}</div></div>`; }).join('')}</div></div>`;
+  if(rest.length) b += `<div class="sec"><h3>Aufträge an Claude</h3><div class="card">${rest.map(j => jobHtml(j)).join('')}</div></div>`;
+  b += `<div class="sec"><h3>Dokumente (${files.length})</h3><div class="card files">${files.slice(0, 200).map(f => `<a href="#" data-open="${esc(f.p)}">${esc(f.n)} <span class="m">· ${esc(f.d)}</span></a>`).join('') || '<div class="row m">Keine Dateien</div>'}</div></div>`;
+  openSheet(`<div class="ic">${iconInner(v)}</div><div><h2>${esc(kurzName(v))}</h2><div class="k">${v.fd && !v.ende ? terminTag(v.fd) : esc(v.kategorie)}</div></div>`, b, `<button class="scmini" id="vScan" aria-label="Dokument scannen">${ico('camera')} Scan</button>`);
+  $('#vScan').onclick = () => { merken(); openScan(v); };
+  kibaBinden(v);
+  klappKategorien('', [], VKLAPP.st, true);
+  alsGesehen(v); SHEETV = v.id;
+}
+
+/* --- Scannen: Fotos (oder PDFs) aufnehmen, als ein PDF nach 00_Eingang hochladen, Auftrag anlegen.
+   Wie im Pultbuch: Kamera über <input capture>, Bilder auf max. 1800 px verkleinern. --- */
+let SCAN = null;
+async function scanVerkleinern(file){
+  const url = URL.createObjectURL(file);
+  try{
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('Bild nicht lesbar')); img.src = url; });
+    const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+    const cv = document.createElement('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+    const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+    const blob = await new Promise(res => cv.toBlob(res, 'image/jpeg', 0.75));
+    if(!blob) throw new Error('Bild nicht lesbar');
+    return {blob, w: cv.width, h: cv.height, url: URL.createObjectURL(blob)};
+  }finally{ URL.revokeObjectURL(url); }
+}
+/* Minimales PDF: je Foto eine Seite (JPEG direkt eingebettet) */
+async function pdfAusFotos(seiten){
+  const enc = new TextEncoder(), teile = [], offs = []; let len = 0;
+  const add = x => { const b = typeof x === 'string' ? enc.encode(x) : x; teile.push(b); len += b.length; };
+  const obj = (n, f) => { offs[n] = len; add(`${n} 0 obj\n`); f(); add('\nendobj\n'); };
+  add('%PDF-1.4\n%âã\n');
+  const n = seiten.length, total = 3 + n * 3;
+  obj(1, () => add('<< /Type /Catalog /Pages 2 0 R >>'));
+  obj(2, () => add(`<< /Type /Pages /Kids [${seiten.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] /Count ${n} >>`));
+  for(let i = 0; i < n; i++){
+    const s = seiten[i], p = 3 + i * 3, W = 595, H = Math.round(595 * s.h / s.w), bytes = new Uint8Array(await s.blob.arrayBuffer());
+    const c = `q ${W} 0 0 ${H} 0 0 cm /Im${i} Do Q`;
+    obj(p, () => add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im${i} ${p + 1} 0 R >> >> /Contents ${p + 2} 0 R >>`));
+    obj(p + 1, () => { add(`<< /Type /XObject /Subtype /Image /Width ${s.w} /Height ${s.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${bytes.length} >>\nstream\n`); add(bytes); add('\nendstream'); });
+    obj(p + 2, () => add(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`));
+  }
+  const xref = len; let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for(let i = 1; i < total; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+  add(x + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(teile, {type: 'application/pdf'});
+}
+/* Hochladen nach OneDrive; große Dateien in Teilen (Upload-Sitzung), gleicher Name → OneDrive benennt um */
+async function hochladen(pfad, blob){
+  const u = itemUrl(pfad);
+  if(blob.size < 3.5e6){ await graph(u + '/content?@microsoft.graph.conflictBehavior=rename', {method: 'PUT', headers: {'Content-Type': blob.type || 'application/octet-stream'}, body: blob}); return; }
+  const s = await (await graph(u + '/createUploadSession', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({item: {'@microsoft.graph.conflictBehavior': 'rename'}})})).json();
+  const CH = 3276800;
+  for(let i = 0; i < blob.size; i += CH){
+    const t = blob.slice(i, i + CH);
+    const r = await fetch(s.uploadUrl, {method: 'PUT', headers: {'Content-Range': `bytes ${i}-${i + t.size - 1}/${blob.size}`}, body: t});
+    if(!r.ok) throw new Error('Upload ' + r.status);
+  }
+}
+function openScan(v){ if(SCAN) SCAN.seiten.forEach(s => URL.revokeObjectURL(s.url)); SCAN = {v: v || null, seiten: [], pdfs: [], note: ''}; VIEW = {k: 'scan'}; renderScan(); }
+function renderScan(){
+  const s = SCAN, v = s.v, n = s.seiten.length + s.pdfs.length;
+  const kacheln = s.seiten.map((p, i) => `<div class="scpg"><img src="${p.url}" alt="Seite ${i + 1}"><button class="scx" data-scx="${i}" aria-label="Seite ${i + 1} entfernen">✕</button><span>${i + 1}</span></div>`).join('')
+    + s.pdfs.map((f, i) => `<div class="scpg pdf"><b>PDF</b><button class="scx" data-scxp="${i}" aria-label="PDF entfernen">✕</button><span>${esc(f.name)}</span></div>`).join('');
+  openSheet(`<div><h2>Scannen</h2><div class="k">${v ? esc(kurzName(v)) : 'Neues Dokument'}</div></div>`,
+    `<div class="scbtns"><label class="scbig"><span class="rund">${ico('camera')}</span><span>${s.seiten.length ? 'Nächste Seite' : 'Foto'}</span><input type="file" accept="image/*" capture="environment" id="scCam" hidden></label><label class="scbig"><span class="rund b">${ico('photo')}</span><span>Auswählen</span><input type="file" accept="image/*,application/pdf" multiple id="scPick" hidden></label></div>
+    ${n ? `<div class="scgrid">${kacheln}</div>` : '<div class="schint">Seiten nacheinander fotografieren – daraus wird ein PDF.</div>'}
+    <div class="sec"><textarea id="scNote" placeholder="${v ? 'Notiz für Claude (optional)' : 'Was ist das? z. B. neuer Handyvertrag (optional)'}">${esc(s.note)}</textarea></div>
+    <button class="btn" id="scSend" style="width:100%"${n ? '' : ' disabled'}>In den Eingang legen${n ? ` (${n})` : ''}</button>
+    ${MODE === 'onedrive' ? '<div class="schint"><a href="#" id="scOd">Lieber mit der OneDrive-App scannen ↗</a></div>' : ''}`);
+  const neu = async files => {
+    files = [...files]; if(!files.length) return;
+    toast('Wird vorbereitet …');
+    for(const f of files){
+      try{ if(f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) s.pdfs.push(f); else s.seiten.push(await scanVerkleinern(f)); }
+      catch(e){ toast(`${f.name || 'Bild'}: ${e.message}`); }
+    }
+    if(SCAN === s) renderScan();
+  };
+  $('#scCam').onchange = e => neu(e.target.files);
+  $('#scPick').onchange = e => neu(e.target.files);
+  $('#scNote').oninput = e => { s.note = e.target.value; };
+  $('#sBody').querySelectorAll('[data-scx]').forEach(b => b.onclick = () => { const [x] = s.seiten.splice(+b.dataset.scx, 1); URL.revokeObjectURL(x.url); renderScan(); });
+  $('#sBody').querySelectorAll('[data-scxp]').forEach(b => b.onclick = () => { s.pdfs.splice(+b.dataset.scxp, 1); renderScan(); });
+  if($('#scOd')) $('#scOd').onclick = e => { e.preventDefault(); toast('In OneDrive: ⊕ → Scannen, in „00_Eingang“ speichern'); SRC.open('00_Eingang'); };
+  $('#scSend').onclick = async e => {
+    const btn = e.currentTarget; if(btn.disabled) return; btn.disabled = true; btn.textContent = 'Wird hochgeladen …';
+    try{
+      const jetzt = new Date(), p2 = x => String(x).padStart(2, '0');
+      const tag = `${jetzt.getFullYear()}-${p2(jetzt.getMonth() + 1)}-${p2(jetzt.getDate())}`, hm = p2(jetzt.getHours()) + p2(jetzt.getMinutes());
+      const name = (v ? kurzName(v) : 'Dokument').replace(/[^\wÄÖÜäöüß-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'Dokument';
+      const dateien = [];
+      if(s.seiten.length) dateien.push({n: `${tag}_Scan_${name}_${hm}.pdf`, b: await pdfAusFotos(s.seiten)});
+      s.pdfs.forEach((f, i) => dateien.push({n: `${tag}_Scan_${name}_${hm}${dateien.length || i ? '_' + (dateien.length + 1) : ''}.pdf`, b: f}));
+      if(MODE === 'onedrive') for(const d of dateien) await hochladen('00_Eingang/' + d.n, d.b);
+      const note = s.note.trim();
+      const sj = {id: Date.now(), titel: 'Scan: ' + (v ? v.anbieter : (note.slice(0, 50) || 'neues Dokument')),
+        text: `Eingang verarbeiten: in der App gescannt – ${dateien.map(d => d.n).join(', ')} (00_Eingang).${v ? ` Gehört zum Vertrag ${v.anbieter} – ${v.art}.` : ''}${note ? '\nNotiz: ' + note : ''}`,
+        am: jetzt.toLocaleDateString('de-DE'), done: false, ...(v ? {vertragId: v.id} : {}), quelle: 'App', ts: Date.now()};
+      jobs.push(sj); sichern('auftraege', sj);
+      s.seiten.forEach(x => URL.revokeObjectURL(x.url)); SCAN = null;
+      toast(MODE === 'onedrive' ? `Im Eingang abgelegt (${dateien.length} PDF). Claude ordnet es ein.` : 'Vorschau: nichts hochgeladen, Auftrag nur hier gespeichert.');
+      if(v) openVertrag(v.id); else closeSheet();
+    }catch(err){
+      if(err.message === 'login'){ toast('Bitte neu anmelden.'); }
+      else toast('Nicht hochgeladen: ' + err.message);
+      btn.disabled = false; btn.textContent = 'Erneut versuchen';
+    }
+  };
+}
+/* Erinnerung abhaken: bleibt bis zum Schliessen durchgestrichen stehen, Knopf wird zu Rueckgaengig */
+const remKnopf = r => `<div class="akt"><button data-aufg="r:${esc(r.id)}">Was ist zu tun?</button><button class="sec2" data-rem="${esc(r.id)}">✓ Erledigt</button></div>`;
+function terminTag(d){ if(!d) return ''; const n = days(d); const c = n <= 14 ? 't-bad' : n <= 60 ? 't-warn' : ''; return `<span class="tag ${c}">${fmt(d)} · ${n < 0 ? 'überfällig' : n === 0 ? 'heute' : n === 1 ? 'morgen' : 'in ' + n + ' Tagen'}</span>`; }
+function termineListe(){
+  const out = [];
+  V.filter(v => v.fd && !v.fremd).forEach(v => out.push({d: v.fd, n: days(v.fd), text: `${kurzName(v)}: ${v.naechsterTermin || v.status}`, v, frist: true}));
+  reminders.filter(r => !r.done && parseDate(r.datum)).forEach(r => { const d = parseDate(r.datum); out.push({d, n: days(d), text: r.text, rem: r, v: vById(String(r.ref))}); });
+  (D.offen || []).filter(o => o.frist).forEach(o => { const d = parseDate(o.frist); if(d) out.push({d, n: days(d), text: o.titel}); });
+  return out.filter(t => t.rem || t.n >= -7).sort(   /* offene Erinnerungen bleiben sichtbar, bis sie erledigt sind */(a,b) => a.d - b.d);
+}
+function openDock(k){
+  if(k === 'scan'){ merken(); openScan(); return; }
+  ansicht(k);
+  if(k === 'du'){
+    const l = duJobs().sort((a,b) => (b.ts || b.id) - (a.ts || a.id)), auto = autoErledigt();
+    openSheet('<div><h2>Für dich zu tun</h2><div class="k">Was du selbst erledigen musst</div></div>', (l.length ? `<div class="sec"><div class="card">${l.map(jobZeile).join('')}</div></div>` : '<p class="m">Nichts offen. 🎉</p>') + (auto.length ? `<div class="sec"><h3>Durch deine Mail erledigt</h3><div class="card">${auto.map(x => x.z()).join('')}</div></div>` : '') + `<div class="sec"><div class="card"><div class="row" data-claude style="color:var(--blue);font-weight:600">Alle Aufträge und Ergebnisse</div></div></div>`);
+    klappKategorien('du');
+  } else if(k === 'termine'){
+    /* Vertragsfristen stehen schon in „Nächste 90 Tage“ – unten nur Erinnerungen und Vorgänge */
+    const l = termineListe().filter(t => t.n <= 90 && !t.frist);
+    /* Nächste 90 Tage: Kacheln mit Kostensumme (eigene Verträge; Fremdverträge getrennt) */
+    const ev = zeitleiste90(), summe = vs => vs.filter(v => v.kosten != null).reduce((s, v) => s + v.kosten, 0);
+    const alle = [...new Set(ev.map(e => e.v))];
+    let eigene = alle.filter(v => !v.fremd), fremde = alle.filter(v => v.fremd); if(!eigene.length){ eigene = fremde; fremde = []; }
+    const kachel = (von, bisT, titel, cls) => { const kv = [...new Set(ev.filter(e => { const n = days(e.d); return n >= von && n <= bisT; }).map(e => e.v))], own = kv.filter(v => !v.fremd).length ? kv.filter(v => !v.fremd) : kv;
+      return `<div class="tile ${kv.length ? cls : ''}"><div class="m">${titel}</div><div class="n">${kv.length}</div><div class="m">${kv.length ? eur(summe(own)) + ' / Monat' : 'nichts fällig'}</div></div>`; };
+    const z90 = `<div class="sec"><h3>Nächste 90 Tage · bis ${fmt(addDays(today, 90))}</h3><div class="tiles">${kachel(0, 14, '0–14 Tage', 't-bad')}${kachel(15, 30, '15–30 Tage', 't-warn')}${kachel(31, 90, '31–90 Tage', '')}</div>
+      <div class="sum">${alle.length ? `Zusammen <b>${eur(summe(eigene))}</b> pro Monat${fremde.length ? ` <span class="m">· + ${eur(summe(fremde))} fremd</span>` : ''}` : 'Nichts fällig ✓'}</div>
+      ${ev.length ? `<div class="card" style="margin-top:8px">${ev.map(e => { const n = days(e.d), c = n <= 14 ? 't-bad' : n <= 30 ? 't-warn' : '';
+        return `<div class="row r90" data-aufg="${esc(evKeyZ(e))}"><div class="ic">${iconInner(e.v)}</div><div class="t"><b>${esc(kurzName(e.v))}</b><span class="m">${evName(e)}${e.mon ? ' · monatlich kündbar' : ''}${e.v.fremd ? ' · fremd' : ''}</span></div><div style="text-align:right"><span class="tag ${c}">${n === 0 ? 'heute' : n === 1 ? 'morgen' : fmt(e.d).slice(0, 6)}</span>${e.v.kosten != null ? `<div class="p">${eur(e.v.kosten)}</div>` : ''}</div></div>`; }).join('')}</div>` : ''}</div>`;
+    openSheet('<div><h2>Termine</h2></div>', z90 + (l.length ? `<div class="sec"><h3>Erinnerungen</h3><div class="card">${l.map(t => aufgZeile(t.rem ? {k: 'r:' + t.rem.id, v: t.v, text: t.text, d: t.d, frage: frageZu(t.rem), haken: `data-rem="${esc(t.rem.id)}"`} : {k: 'o:' + t.text, v: vorgangVertrag((D.offen || []).find(o => o.titel === t.text) || {}), text: t.text, d: t.d})).join('')}</div></div>` : '') + `<div class="recht">⚖ Keine Rechtsberatung · „monatlich kündbar“ ist berechnet</div>`);
+    klappKategorien('termine', ['Nächste 90 Tage', 'Erinnerungen']);
+  } else if(k === 'claude'){
+    const offen = jobs.filter(j => !j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id));
+    const zuletzt = jobs.filter(j => j.done).sort((a,b) => (b.ts || b.id) - (a.ts || a.id)).slice(0, 15);
+    openSheet('<div><h2>Claude</h2><div class="k">Startet von selbst, wenn dein PC an ist</div></div>',
+      `<div class="sec"><h3>Neuer Auftrag</h3><textarea id="qText" placeholder="z. B. Fristencheck, Alternativen für die Kfz-Versicherung …"></textarea><button class="btn" id="qSend">Anfrage senden</button></div>` +
+      `<div class="sec"><h3>Offen (${offen.length})</h3><div class="card">${offen.map(j => jobHtml(j, true)).join('') || '<div class="row m">Keine</div>'}</div></div>` +
+      `<div class="sec"><h3>Zuletzt erledigt</h3><div class="card">${zuletzt.map(j => jobHtml(j, true)).join('')}</div></div>`);
+    klappKategorien('claude', ['Neuer Auftrag', 'Offen']);
+    $('#qSend').onclick = e => { const q = $('#qText').value.trim(); if(!q || e.currentTarget.disabled) return; e.currentTarget.disabled = true; const j = {id: Date.now(), titel: q.slice(0, 60), text: q, am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App', ts: Date.now()}; jobs.push(j); sichern('auftraege', j); toast('Gesendet. Claude startet gleich.'); openDock('claude'); };
+  }
+}
+/* --- Suchindex: Vertraege (feldweise), Dokumente, Erinnerungen, Verlauf, Auftraege, Vergleiche. Wird beim Oeffnen des Feldes gebaut.
+   s = eigener Text (normalisiert), z = Vertragsname dazu (zaehlt nur uebergreifend), v = zugehoerige Vertraege --- */
+let INDEX = [];
+const norm = x => String(x == null ? '' : x).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss');
+const normZ = x => { const n = norm(x), z = n.replace(/(\d)[\s.\/-]+(?=\d)/g, '$1'); return z === n ? n : n + ' ' + z; };
+function baueIndex(){
+  const ix = [], name = v => v ? norm(kurzName(v) + ' ' + v.anbieter + ' ' + (v.art || '')) : '';
+  const add = (g, titel, text, vs, x) => ix.push({g, titel: String(titel || ''), text: String(text || ''), s: normZ(titel + ' ' + (text || '')), z: vs.map(name).join(' '), v: vs.map(v => v.id), ...x});
+  V.forEach(v => {
+    const felder = [['Art', v.art], ['Nummer', v.nummer], ['Kategorie', v.kategorie], ['Inhaber', v.inhaber], ['Objekt', v.objekt], ['Status', v.status], ['Beginn', v.bd ? fmt(v.bd) : v.beginn], ['Mindestlaufzeit', v.mindestlaufzeit], ['Kündigungsfrist', v.kuendigungsfrist], ['Nächster Termin', v.naechsterTermin], ['Kosten', v.kosten != null ? eur(v.kosten) + ' / Monat' : ''], ['Notiz', v.notiz]].filter(f => f[1]).map(([k, t]) => ({k, t: String(t), s: normZ(k + ' ' + t)}));
+    ix.push({g: 'Verträge', titel: kurzName(v), text: '', s: norm(kurzName(v) + ' ' + v.anbieter) + ' ' + felder.map(f => f.s).join(' '), z: '', v: [v.id], felder});
+    (Array.isArray(v.verlauf) ? v.verlauf : []).slice().reverse().forEach(e => add('Verlauf', e.text, fmt(parseDate(e.datum)), [v], {wann: 1}));
+  });
+  const ord = V.filter(v => v.ordner).map(v => [String(v.ordner).replace(/\/$/, '') + '/', v]);
+  (D.dateien || []).forEach(f => add('Dokumente', f.n, f.p.split('/').slice(0, -1).join(' / '), ord.filter(o => f.p.startsWith(o[0])).map(o => o[1]), {p: f.p}));
+  reminders.filter(r => !r.done).forEach(r => { const v = vById(String(r.ref)); add('Erinnerungen', r.text, fmt(parseDate(r.datum)), v ? [v] : [], {wann: 1}); });
+  (D.vergleiche || []).forEach((c, i) => { if(!c.daten) return; add('Vergleiche', c.titel, (c.daten.angebote || []).map(a => [a.anbieter, a.tarif].filter(Boolean).join(' ')).join(', ') + ' ' + (c.daten.empfehlung || ''), V.filter(v => vergleicheZu(v).includes(c)), {cmp: i}); });
+  jobs.slice().sort((a,b) => (b.ts || b.id) - (a.ts || a.id)).forEach(j => { const v = jobVertrag(j); add('Aufträge an Claude', j.titel, [j.ergebnis, j.text].filter(Boolean).join(' · '), v ? [v] : [], {job: 1}); });
+  INDEX = ix;
+}
+/* Textstelle rund um den ersten Treffer */
+function stelle(t, w){ const n = norm(t), i = Math.min(...w.map(x => n.indexOf(x)).filter(i => i >= 0)); if(!isFinite(i) || i < 50) return t.slice(0, 120) + (t.length > 120 ? ' …' : ''); return '… ' + t.slice(i - 30, i + 90) + (t.length > i + 90 ? ' …' : ''); }
+function sucheTreffer(text, ctx){
+  let w = norm(text).split(/\s+/).filter(Boolean); if(!w.length) return null;
+  if(w.length > 1 && w.every(x => /^[\d.\/-]+$/.test(x))) w = [w.join('')];   /* Nummer mit Leerzeichen getippt */
+  const punkte = e => { let p = 0, eigen = false; const t = norm(e.titel);
+    for(const x of w){ const i = e.s.indexOf(x); if(i < 0){ if(ctx || !e.z.includes(x)) return 0; p += 1; continue; }
+      eigen = true; p += i === 0 || /[^a-z0-9]/.test(e.s[i - 1]) ? 3 : 2; if(t.includes(x)) p += 4; if(t.startsWith(x)) p += 3; }
+    return eigen ? p : 0; };
+  return {w, l: INDEX.filter(e => !ctx || e.v.includes(ctx)).map(e => [punkte(e), e]).filter(x => x[0]).sort((a,b) => b[0] - a[0]).map(x => x[1])};
+}
+const SGRUPPEN = {'Verträge': 12, 'Erinnerungen': 6, 'Dokumente': 20, 'Verlauf': 6, 'Vergleiche': 5, 'Aufträge an Claude': 6};
+function sucheHtml(text, ctx){
+  const r = sucheTreffer(text, ctx); if(!r) return '';
+  const {w, l} = r, sek = (g, rows, n) => rows ? `<div class="sec"><h3>${g}${n ? ` (${n})` : ''}</h3><div class="card">${rows}</div></div>` : '';
+  const zeile = e => {
+    const vn = !ctx && e.v.length ? kurzName(vById(e.v[0])) : '', u = [];
+    if(e.felder){ const f = e.felder.find(f => w.some(x => norm(f.t).includes(x)) && f.k !== 'Art'); return `<div class="row" data-v="${esc(e.v[0])}"><b>${esc(e.titel)}</b><div class="m">${esc((vById(e.v[0]).art || ''))}</div>${f ? `<div class="m">${f.k}: ${esc(stelle(f.t, w))}</div>` : ''}</div>`; }
+    if(e.p) return `<div class="row" data-open="${esc(e.p)}"><b class="datei">${esc(e.titel)}</b><div class="m">${esc(e.p.split('/').slice(-3, -1).join(' / '))}</div></div>`;
+    if(e.wann) return `<div class="row"${e.v.length ? ` data-v="${esc(e.v[0])}"` : ''}><span class="m">${esc([e.text, vn].filter(Boolean).join(' · '))}</span><div>${esc(stelle(e.titel, w))}</div></div>`;
+    if(e.cmp != null) return `<div class="row" data-cmp="${e.cmp}" data-cv="${esc(e.v[0] || '')}"><b>${esc(e.titel)}</b>${vn ? `<div class="m">${esc(vn)}</div>` : ''}</div>`;
+    return `<div class="row" ${e.v.length ? `data-v="${esc(e.v[0])}"` : 'data-claude'}><b>${esc(e.titel)}</b><div class="m">${esc([vn, stelle(e.text, w)].filter(Boolean).join(' · '))}</div></div>`;
+  };
+  let h = '';
+  Object.entries(SGRUPPEN).forEach(([g, max]) => {
+    const t = l.filter(e => e.g === g); if(!t.length) return;
+    if(ctx && g === 'Verträge'){ h += sek('Vertragsdaten', t[0].felder.filter(f => w.some(x => f.s.includes(x))).map(f => `<div class="row"><span class="m">${f.k}</span><div>${esc(stelle(f.t, w))}</div></div>`).join('')); return; }
+    h += sek(g, t.slice(0, max).map(zeile).join(''), t.length > max ? `${max} von ${t.length}` : '');
+  });
+  return h;
+}
+/* --- Claude & Suche: ein Feld fuer beides. Tippen sucht sofort, der Pfeil schickt den Text als Auftrag an Claude.
+   Im offenen Vertrag: Anfrage und Suche gelten fuer diesen Vertrag, ohne Auswahl. Nicht gesendeter Text bleibt stehen. --- */
+let SHEETV = null;
+let SPCTX = null, SPAUF = '';   /* SPAUF: Aufgabe, aus der gefragt wird */
+function spotRes(){
+  const t = $('#spText').value, q = t.trim(); $('#spSend').classList.toggle('leer', !q);
+  if(!q){ $('#spRes').innerHTML = ''; return; }
+  const h = sucheHtml(t, SPCTX);
+  $('#spRes').innerHTML = `<p class="hinweis">${h ? 'Pfeil antippen = an Claude senden' : 'Keine Treffer. Mit dem Pfeil schickst du den Text an Claude.'}</p>` + h;
+}
+function openSpot(){
+  const ctx = SPCTX = ($('#sheet').classList.contains('on') && vById(SHEETV)) ? SHEETV : null;
+  SPAUF = $('#sheet').classList.contains('on') && VIEW && VIEW.k === 'aufgabe' && aufgabeOffen(VIEW.id) ? VIEW.id : '';
+  $('#spV').hidden = !!ctx || !!SPAUF; $('#spVn').textContent = SPAUF ? 'Zu dieser Aufgabe' + (ctx ? ' · ' + kurzName(vById(ctx)) : '') : ctx ? kurzName(vById(ctx)) : '';
+  $('#spText').placeholder = SPAUF ? 'Zu dieser Aufgabe fragen oder etwas ändern lassen …' : ctx ? 'In diesem Vertrag suchen oder Claude fragen …' : 'Suchen oder Claude fragen …';
+  baueIndex();
+  const vs = V.slice().sort((a,b) => kurzName(a).localeCompare(kurzName(b), 'de'));
+  $('#spV').innerHTML = '<option value="">Kein Vertrag</option>' + vs.map(v => `<option value="${esc(v.id)}"${v.id === ctx ? ' selected' : ''}>${esc(kurzName(v))}${v.art ? ' – ' + esc(String(v.art).slice(0, 40)) : ''}</option>`).join('');
+  spotRes(); $('#spRes').scrollTop = 0; $('#spot').classList.add('on'); document.body.classList.add('spot-on');
+  $('#spText').focus({preventScroll: true});
+}
+function closeSpot(){ $('#spText').blur(); $('#spot').classList.remove('on'); document.body.classList.remove('spot-on'); }
+$('#spText').oninput = spotRes;
+$('#spZu').onclick = closeSpot;
+$('#spRes').addEventListener('click', e => {
+  if(e.target.closest('[data-claude]')){ closeSpot(); merken(); openDock('claude'); return; }
+  const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); const vi = vglIndex(o.dataset.open); if(vi >= 0){ const id = SPCTX; closeSpot(); $('#spText').value = ''; merken(); openVergleich(vi, id); SHEETV = OFFENV = id || null; return; } SRC.open(o.dataset.open); return; }
+  const c = e.target.closest('[data-cmp]'); if(c){ const id = SPCTX || c.dataset.cv; closeSpot(); $('#spText').value = ''; merken(); openVergleich(+c.dataset.cmp, id); SHEETV = OFFENV = id || null; return; }
+  const v = e.target.closest('[data-v]'); if(v){ closeSpot(); $('#spText').value = ''; merken(); openVertrag(v.dataset.v); }
+});
+$('#spSend').onclick = () => {
+  const q = $('#spText').value.trim(), v = vById($('#spV').value);
+  if(!q){ $('#spText').focus(); return; }
+  const j = {id: Date.now(), am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App'}; jobs.push(j);
+  Object.assign(j, {titel: q.replace(/\s+/g, ' ').slice(0, 60), text: q + (v ? `\n\nGehört zum Vertrag ${v.anbieter} – ${v.art}${v.nummer ? ' (Nr. ' + v.nummer + ')' : ''}` : ''), vertragId: v ? v.id : undefined, ...(SPAUF ? {zuAufgabe: SPAUF} : {}), ts: Date.now()});
+  const fertig = sichern('auftraege', j); $('#spText').value = ''; closeSpot(); render();
+  if(SPAUF){ const k = SPAUF, zeigen = () => { if(VIEW && VIEW.k === 'aufgabe' && VIEW.id === k && $('#sheet').classList.contains('on') && ![...document.querySelectorAll('#sBody textarea')].some(x => x.value.trim() || x === document.activeElement)){ const y = $('#sBody').scrollTop; openAufgabe(k); $('#sBody').scrollTop = y; } };
+    zeigen(); fertig.then(zeigen); toast(MODE === 'vorschau' ? 'Vorschau: Anfrage nur hier gespeichert.' : 'Gesendet. Claude passt diese Aufgabe an, die Antwort erscheint hier.'); return; }
+  toast(MODE === 'vorschau' ? 'Vorschau: Anfrage nur hier gespeichert.' : 'Gesendet, Claude startet gleich. Das Ergebnis findest du unter „Für dich“ bei „Alle Aufträge“.');
+};
+/* Nach unten wischen: Startseite, Ordner und jedes Fenster, wenn der Inhalt ganz oben steht. Am Fensterkopf ziehen schliesst weiterhin. */
+(() => {
+  const z = $('#zug'), WEG = 90; let x0 = 0, y0 = null, dy = 0;
+  const weg = () => { y0 = null; dy = 0; z.style.cssText = ''; z.classList.remove('los'); };
+  addEventListener('touchstart', e => {
+    weg(); const t = e.target;
+    if(e.touches.length !== 1 || EDIT || $('#login').classList.contains('on') || !V.length || !t.closest) return;
+    if(t.closest('#spot, #dock, #sHead, .grab, input, textarea, select')) return;
+    if($('#sheet').classList.contains('on')){ if(!t.closest('#sBody') || $('#sBody').scrollTop > 0) return; }
+    else if(OPENF){ const b = t.closest('#folBox'); if(b && b.scrollTop > 0) return; }
+    else if(scrollY > 0) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+  }, {passive: true});
+  addEventListener('touchmove', e => {
+    if(y0 === null) return; if(e.touches.length !== 1 || drag){ weg(); return; }
+    dy = e.touches[0].clientY - y0; const dx = Math.abs(e.touches[0].clientX - x0);
+    if(dy < -10 || (dx > 30 && dx > dy)){ weg(); return; }
+    if(dy < 15) return;
+    const p = Math.min(1, dy / WEG), los = dy >= WEG; z.classList.toggle('los', los);
+    z.textContent = los ? 'Loslassen' : 'Claude & Suche'; z.style.opacity = p; z.style.transform = `translate(-50%, ${(p - 1) * 30}px)`;
+  }, {passive: true});
+  addEventListener('touchend', () => { const auf = y0 !== null && dy >= WEG; weg(); if(auf) openSpot(); });
+  addEventListener('touchcancel', weg);
+})();
+/* Klicks im Sheet */
+
+$('#sBody').addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); const vi = vglIndex(o.dataset.open); if(vi >= 0){ const id = SHEETV; merken(); openVergleich(vi, id); SHEETV = id; return; } SRC.open(o.dataset.open); return; }
+  if(e.target.closest('[data-claude]')){ merken(); openDock('claude'); return; }
+  const cm = e.target.closest('[data-cmp]'); if(cm && !e.target.closest('a')){ merken(); openVergleich(+cm.dataset.cmp, OFFENV); SHEETV = OFFENV; return; }
+  const rb = e.target.closest('[data-rem]');
+  if(rb){
+    const r = reminders.find(x => String(x.id) === rb.dataset.rem); if(!r) return;
+    const fertig = !r.done;
+    Object.assign(r, {done: fertig, ts: Date.now(), erledigtAm: fertig ? new Date().toLocaleString('de-DE') : '', erledigtDurch: ''});
+    rb.closest('.row').classList.toggle('weg', fertig); if(rb.matches('.hk')) rb.setAttribute('aria-pressed', fertig); else rb.textContent = fertig ? 'Rückgängig' : '✓ Erledigt';
+    toast(fertig ? 'Erinnerung erledigt.' : 'Erinnerung wieder offen.'); sichern('erinnerungen', r);
+    return;
+  }
+  const mj = e.target.closest('[data-mailja],[data-mailnein]');
+  if(mj){ const ja = 'mailja' in mj.dataset, k = ja ? mj.dataset.mailja : mj.dataset.mailnein, r = k[0] === 'r', x = (r ? reminders : jobs).find(y => String(y.id) === k.slice(2)); if(!x) return;
+    const jetzt = new Date().toLocaleString('de-DE'), m = x.mailFrage;
+    Object.assign(x, {mailFrage: '', ts: Date.now()}, ja ? {erledigtDurch: `Mail vom ${m.am}: ${m.betreff}`, ...(r ? {done: true, erledigtAm: jetzt} : {nutzerErledigt: true, nutzerErledigtAm: jetzt})} : {});
+    sichern(r ? 'erinnerungen' : 'auftraege', x); toast(ja ? 'Abgehakt. Zurücknehmen kannst du es unter „Für dich“.' : 'Bleibt offen.'); if(ja) zurueck(); else{ const y = $('#sBody').scrollTop; openAufgabe(k); $('#sBody').scrollTop = y; } return; }
+  if(e.target.closest('[data-kiba]')){ merken(); openVertrag(KIBA_ID); const s = [...document.querySelectorAll('#sBody h3 .klk')].find(x => x.querySelector('.kt').textContent === 'Quartal abrechnen'); if(s && s.getAttribute('aria-expanded') !== 'true') s.click(); if(s) $('#sBody').scrollTop = s.closest('.sec').offsetTop - 12; return; }
+  const au = e.target.closest('[data-aufg]'); if(au && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-aufg]'))){ merken(); openAufgabe(au.dataset.aufg); return; }
+  const v = e.target.closest('[data-v]'); if(v && (!e.target.closest('a,button,textarea') || e.target.closest('button[data-v]'))){ if(e.target.closest('button[data-v]') && NAV.length) zurueck(); else{ merken(); openVertrag(v.dataset.v); } return; }
+  const d = e.target.closest('[data-du]');
+  if(d && d.matches('.hk')){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(!j) return;   /* Kreis: abhaken und wieder zuruecknehmen */
+    const f = !j.nutzerErledigt; Object.assign(j, {nutzerErledigt: f, nutzerErledigtAm: f ? new Date().toLocaleString('de-DE') : '', erledigtDurch: '', ts: Date.now()});
+    d.setAttribute('aria-pressed', f); d.closest('.row').classList.toggle('weg', f); sichern('auftraege', j); toast(f ? 'Abgehakt.' : 'Wieder offen.'); return; }
+  if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); sichern('auftraege', j); toast('Abgehakt.'); if(VIEW && VIEW.k === 'aufgabe'){ zurueck(); return; } const ks = d.closest('.sec.kl'); d.closest('.row').remove(); if(ks) ks.querySelector('.ks').textContent = ks.querySelectorAll('.card > .row').length; } return; }
+  const a = e.target.closest('[data-antwbtn]');
+  if(a){ const t = $(`[data-antw="${a.dataset.antwbtn}"]`).value.trim(); const j = jobs.find(x => String(x.id) === a.dataset.antwbtn); if(t && j){ Object.assign(j, {antwort: t, ts: Date.now()}); sichern('auftraege', j); toast('Antwort gesendet. Claude startet gleich.'); a.closest('.row').querySelector('textarea').outerHTML = `<div class="m">Deine Antwort: ${esc(t)}</div>`; a.remove(); } }
+});
+/* Unbekannte Adresse (Befund 2): erst nach Rückfrage öffnen */
+document.addEventListener('click', e => {
+  const f = e.target.closest('[data-fremd]'); if(!f) return;
+  if(!confirm(`Unbekannte Adresse: ${f.dataset.fremd}\n\nDieses Ziel gehört zu keinem Anbieter aus deiner Liste. Es kann aus einer fremden Mail stammen.\nNur öffnen, wenn du die Adresse kennst.`)){ e.preventDefault(); e.stopPropagation(); }
+}, true);
+$('#sheet').addEventListener('click', e => { if(e.target.id === 'sheet') closeSheet(); });
+$('#fol').addEventListener('click', e => { if(e.target.id === 'fol' || e.target.classList.contains('panel')) closeFolder(); });
+
+/* =====================================================================
+   Tippen, langes Drücken, Ziehen (Bearbeiten wie auf dem iPhone)
+   ===================================================================== */
+let press = null, drag = null;
+function itemFromEl(el){ return el.dataset.id || el.dataset.f; }
+function wo(id){ /* liefert {list, index, ordner} */
+  let i = LAYOUT.items.findIndex(x => x === id || (x && x.id === id)); if(i >= 0) return {list: LAYOUT.items, i, f: null};
+  for(const f of LAYOUT.items) if(f.t === 'f'){ const k = f.ids.indexOf(id); if(k >= 0) return {list: f.ids, i: k, f}; }
+  return null;
+}
+function onDown(e){
+  const el = e.target.closest('.app'); if(!el || e.button > 0) return;
+  if(el.dataset.dock){ return; }
+  press = {el, x: e.clientX, y: e.clientY, t: setTimeout(() => { if(!EDIT){ EDIT = true; render(); if(navigator.vibrate) navigator.vibrate(15); press = null; } }, 550), moved: false};
+}
+function onMove(e){
+  if(!press && !drag) return;
+  if(press && !drag){
+    if(Math.hypot(e.clientX - press.x, e.clientY - press.y) < 8) return;
+    clearTimeout(press.t);
+    if(!EDIT){ press = null; return; }   /* normales Scrollen */
+    const el = press.el, id = itemFromEl(el);
+    const g = el.cloneNode(true); g.classList.add('ghost'); document.body.append(g);
+    el.classList.add('drag-src');
+    drag = {id, el, g, inFolder: !!el.closest('#folBox'), target: null, mode: null};
+    press = null;
+  }
+  if(!drag) return;
+  e.preventDefault();
+  drag.g.style.left = e.clientX + 'px'; drag.g.style.top = e.clientY + 'px';
+  document.querySelectorAll('.drop-into,.drop-before').forEach(x => x.classList.remove('drop-into', 'drop-before'));
+  drag.target = null; drag.mode = null; drag.out = false;
+  if(drag.inFolder){ const box = $('#folBox').getBoundingClientRect(); if(e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom){ drag.out = true; return; } }
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  const t = under && under.closest('.app:not(.drag-src):not(.ghost)');
+  if(!t || t.dataset.dock || (drag.inFolder !== !!t.closest('#folBox'))) return;
+  const r = t.querySelector('.ic').getBoundingClientRect();
+  const inner = e.clientX > r.left + r.width * .2 && e.clientX < r.right - r.width * .2 && e.clientY > r.top + r.height * .2 && e.clientY < r.bottom - r.height * .2;
+  drag.target = itemFromEl(t);
+  if(inner && !drag.inFolder && !(drag.el.dataset.f && true)){ drag.mode = 'into'; t.classList.add('drop-into'); }
+  else { drag.mode = 'before'; t.classList.add('drop-before'); }
+}
+async function onUp(e){
+  if(press){ clearTimeout(press.t); const el = press.el; press = null; tap(el); return; }
+  if(!drag) return;
+  const {id, el, g, target, mode, out, inFolder} = drag; drag = null;
+  g.remove(); el.classList.remove('drag-src');
+  document.querySelectorAll('.drop-into,.drop-before').forEach(x => x.classList.remove('drop-into', 'drop-before'));
+  const src = wo(id); if(!src) return;
+  if(out && inFolder){ src.list.splice(src.i, 1); LAYOUT.items.push(id); if(src.f && !src.f.ids.length) LAYOUT.items.splice(LAYOUT.items.indexOf(src.f), 1); await speichereLayout(); render(); return; }
+  if(!target || target === id) return;
+  const item = src.list[src.i];
+  if(mode === 'into'){
+    const tw = wo(target); if(!tw) return;
+    const tItem = tw.list[tw.i];
+    src.list.splice(src.i, 1);
+    if(tItem && tItem.t === 'f'){ tItem.ids.push(id); }
+    else {
+      const v = vById(target), name = v ? standardOrdner(v) : 'Ordner';
+      const nf = {t: 'f', id: 'f' + Date.now().toString(36), name, ids: [target, id]};
+      const k = LAYOUT.items.indexOf(target); LAYOUT.items.splice(k, 1, nf);
+      toast(`Ordner „${name}“ angelegt – Namen im Ordner ändern`);
+    }
+  } else {
+    src.list.splice(src.i, 1);
+    const tw = wo(target); if(!tw) { src.list.splice(src.i, 0, item); return; }
+    tw.list.splice(tw.i, 0, item);
+  }
+  await speichereLayout(); render();
+}
+function tap(el){
+  if(el.dataset.dock){ openDock(el.dataset.dock); return; }
+  if(el.dataset.f){ openFolder(el.dataset.f); return; }
+  if(EDIT) return;
+  if(el.dataset.id) openVertrag(el.dataset.id);
+}
+document.addEventListener('pointerdown', onDown);
+document.addEventListener('pointermove', onMove, {passive: false});
+document.addEventListener('pointerup', onUp);
+document.addEventListener('pointercancel', () => { if(press){ clearTimeout(press.t); press = null; } if(drag){ drag.g.remove(); drag.el.classList.remove('drag-src'); drag = null; } });
+$('#dock').addEventListener('click', e => { const el = e.target.closest('[data-dock]'); if(el) openDock(el.dataset.dock); });
+document.addEventListener('contextmenu', e => { if(e.target.closest('.app')) e.preventDefault(); });
+$('#bEdit').onclick = () => { EDIT = !EDIT; render(); };
+$('#bNewFolder').onclick = async () => { const nf = {t: 'f', id: 'f' + Date.now().toString(36), name: 'Neuer Ordner', ids: []}; LAYOUT.items.unshift(nf); await speichereLayout(); render(); openFolder(nf.id); };
+$('#hSub').addEventListener('click', e => { if(e.target.closest('#bReload')) start(true); });
+$('#namen').addEventListener('click', e => { const b = e.target.closest('[data-person]'); if(!b) return; const p = b.dataset.person; weich(() => { if(!AUS.delete(p)) AUS.add(p); LS.set('aus', [...AUS]); render(); $('#namen').scrollLeft = 0; }); });
+$('#zeit').addEventListener('click', e => { const b = e.target.closest('[data-ziel]'); if(b){ merken(); openAufgabe(b.dataset.ziel); } });
+$('#bLogout').hidden = MODE !== 'onedrive';
+$('#bLogout').onclick = () => { if(confirm('Abmelden und die App-Daten auf diesem Gerät löschen (Anmeldung, Anordnung, Gelesen-Markierungen)?\n\nIn OneDrive bleibt alles erhalten.')) AUTH.logout(); };
+
+/* =====================================================================
+   Start
+   ===================================================================== */
+let STARTET = 0;   /* Zeitpunkt des laufenden Ladens; haengt es laenger als 30 s, darf neu geladen werden */
+async function start(neu){
+  if(STARTET && Date.now() - STARTET < 30e3) return;
+  const lauf = STARTET = Date.now(); $('#hSub').classList.add('laedt');
+  try{ await laden(neu); }finally{ if(STARTET === lauf){ STARTET = 0; $('#hSub').classList.remove('laedt'); } }
+}
+/* Offenes Fenster nach neuen Daten nachziehen: Scrollstelle und aufgeklappte Auftraege bleiben, Eingaben werden nie ueberschrieben */
+const fensterStand = () => { const v = VIEW && VIEW.k === 'vertrag' && vById(VIEW.id); return v ? JSON.stringify([v, jobsZu(v), reminders.filter(r => String(r.ref) === v.id)]) : ''; };
+function fensterNachziehen(vorher){
+  if(!VIEW || !$('#sheet').classList.contains('on') || !['du', 'termine', 'claude', 'vertrag', 'aufgabe'].includes(VIEW.k)) return;
+  if(VIEW.k === 'vertrag' && (VIEW.id === KIBA_ID || !vById(VIEW.id) || fensterStand() === vorher)) return;
+  if($('#sBody').contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || [...document.querySelectorAll('#sBody textarea')].some(x => x.value.trim())) return;
+  const y = $('#sBody').scrollTop, offen = [...document.querySelectorAll('#sBody .row[data-job] > .kj[aria-expanded="true"]')].map(b => b.parentElement.dataset.job);
+  if(VIEW.k === 'vertrag') openVertrag(VIEW.id); else if(VIEW.k === 'aufgabe') openAufgabe(VIEW.id); else openDock(VIEW.k);
+  document.querySelectorAll('#sBody .row[data-job]').forEach(r => { if(offen.includes(r.dataset.job)) r.querySelector('.kj')?.click(); });
+  $('#sBody').scrollTop = y;
+}
+async function laden(neu){
+  try{
+    /* zuerst den letzten Stand vom Geraet zeigen, dann im Hintergrund aktualisieren */
+    if(MODE === 'onedrive' && !V.length && !(await SNAP.zeigen())) $('#hSub').textContent = 'Verträge werden geladen …';
+    if(MODE === 'onedrive'){
+      const r = await AUTH.handleRedirect();
+      if(!(await AUTH.token())){
+        if(r !== 'none' && !sessionStorage.getItem('vapp.silent')){ sessionStorage.setItem('vapp.silent', '1'); return AUTH.login('none'); }
+        $('#login').classList.add('on'); $('#bLogin').onclick = () => AUTH.login('select_account'); return;
+      }
+      sessionStorage.removeItem('vapp.silent'); $('#login').classList.remove('on');
+    }
+    if(neu) toast('Lade …');
+    const vorher = fensterStand();
+    await ladeDaten(neu); await ladeLayout(LAYNEU);
+    if(SNAP.sichern() || neu){ if(render.intro) $('#grid').classList.remove('intro'); render(); fensterNachziehen(vorher); }
+    if(wartend()) speichern();
+    if(neu) toast('Aktualisiert');
+  }catch(e){
+    if(e.message === 'login'){ await AUTH.vergessen(); $('#login').classList.add('on'); $('#bLogin').onclick = () => AUTH.login('select_account'); return; }
+    const text = e instanceof TypeError ? 'Kein Netz' : e.message;
+    if(V.length) toast(text + '. Du siehst den letzten Stand.'); else{ $('#hSub').innerHTML = `Fehler: ${esc(text)} <button class="stand" id="bReload">Nochmal laden ↻</button>`; toast(text); }
+  }
+}
+/* App blieb ueber Mitternacht offen: "heute" nachziehen, sonst stimmen "heute/morgen" und die Tageszahlen nicht */
+function tagPruefen(){
+  const h = new Date(); h.setHours(0,0,0,0); if(+h === +today || !V.length || drag) return;
+  today.setTime(+h); render();
+  if(VIEW && VIEW.k === 'termine'){ const y = $('#sBody').scrollTop; openDock('termine'); $('#sBody').scrollTop = y; }
+}
+setInterval(tagPruefen, 30e3);
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') tagPruefen();
+ if(document.visibilityState === 'visible' && V.length && Date.now() - (start.last || 0) > 5 * 60e3){ start.last = Date.now(); start(); } });
+const nachholen = () => { if(document.visibilityState === 'visible' && V.length && wartend()) speichern(); };
+document.addEventListener('visibilitychange', nachholen); addEventListener('online', nachholen); setInterval(nachholen, 60e3);
+if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+start.last = Date.now(); start();
+</script>
+</body>
+
+</html>
