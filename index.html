@@ -33,7 +33,7 @@
 #home{ transform-origin:50% var(--scrollY, 0px); }
 body.sheet-on #home{ transform:scale(.94); filter:brightness(.7) saturate(.9); }
 body.sheet-on #dock{ filter:brightness(.7) saturate(.9); }
-body.sheet-on, body.fol-on{ overflow:hidden; }
+body.sheet-on #lauf, body.fol-on #lauf{ overflow:hidden; }
 .app .ic{ transition:transform .35s var(--spring); }
 .app:active .ic{ transform:scale(.88); transition-duration:.12s; }
 .pillbtn{ transition:transform .3s var(--spring), background .2s; }
@@ -48,16 +48,21 @@ body.sheet-on, body.fol-on{ overflow:hidden; }
 @media (min-width:700px){ :root{ --icon:72px; } }
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 [hidden]{ display:none !important; }
-html,body{ margin:0; }
-body{ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif; color:#fff; min-height:100vh; min-height:100lvh;
+html,body{ margin:0; height:100%; overflow:hidden; }
+body{ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif; color:#fff;
   -webkit-user-select:none; user-select:none; }
 /* Hintergrund als feste Schicht hinter allem: beim Ziehen nach unten (Gummiband) bleibt der Verlauf stehen, es entsteht keine Kante oben */
 body::before{ content:""; position:fixed; top:calc(-1 * var(--sat) - 120px); bottom:-120px; left:0; right:0; z-index:-1; pointer-events:none; background-color:var(--bg2);
   background-image:radial-gradient(120% 80% at 10% 0%, var(--bg3) 0%, transparent 60%), radial-gradient(90% 45% at 100% 62%, rgba(47,111,122,.85) 0%, transparent 70%), linear-gradient(180deg,var(--bg1),var(--bg2)); }
 button{ font:inherit; color:inherit; border:0; background:none; cursor:pointer; }
 a{ color:var(--blue); }
-/* Wie im Pultbuch: Die ganze Seite scrollt, nichts ist auf die sichtbare Hoehe festgelegt. So laeuft der Inhalt auf dem
-   iPhone bis an den unteren Bildschirmrand. Das Dock schwebt darueber und liegt ausserhalb von #home (dessen transform wuerde es mitziehen). */
+/* Wie in der Zentrale (23.12.2026): Die Seite selbst steht still, nur #lauf scrollt. Scrollt das Dokument, verschiebt iOS feste
+   Elemente zeitweise mit (Leiste hing 68 pt zu hoch). Die Leiste liegt ausserhalb von #home (dessen transform wuerde sie mitziehen). */
+#lauf{ position:fixed; inset:0; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+/* Unschaerfe hinter der Uhr, sobald gescrollt ist (iOS legt sie nur bei scrollendem Dokument selbst an) */
+#oben{ position:fixed; z-index:9; top:0; left:0; right:0; height:calc(var(--sat) + 14px); pointer-events:none; opacity:0; transition:opacity .2s; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); background:rgba(43,45,74,.35);
+  -webkit-mask-image:linear-gradient(#000 65%, transparent); mask-image:linear-gradient(#000 65%, transparent); }
+.iosapp body.unten #oben{ opacity:1; }
 html{ background:var(--bg1); }   /* falls iOS doch einen Rand zeigt: dieselbe Farbe wie oben im Verlauf */
 /* Oberer Rand, Einheitsgroesse fuer jedes Handy (22.12.2026): Inhalt beginnt bei Statusleiste (safe-area-inset-top, misst iOS je Geraet)
    + 34 pt. In diesem Streifen legt iOS bei Home-Bildschirm-Apps eine unscharfe Glasflaeche ueber die Seite. */
@@ -104,7 +109,7 @@ html{ background:var(--bg1); }   /* falls iOS doch einen Rand zeigt: dieselbe Fa
 /* Dock */
 #dock:empty{ display:none; }
 /* Leiste unten (22.12.2026, wie in der Zentrale): ganze Breite, vier Reiter, schlichte Liniensymbole */
-#dock{ position:fixed; z-index:10; left:0; right:0; bottom:0; padding:7px 6px calc(max(var(--sab), 8px) + 2px); background:rgba(22,26,36,.82); backdrop-filter:blur(30px) saturate(1.4); -webkit-backdrop-filter:blur(30px) saturate(1.4); border-top:1px solid rgba(255,255,255,.08); display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); }
+#dock{ position:fixed; z-index:10; left:0; right:0; bottom:0; padding:11px 6px max(calc(var(--sab) - 10px), 8px); box-shadow:0 120px 0 rgb(22,26,36); background:rgba(22,26,36,.82); backdrop-filter:blur(30px) saturate(1.4); -webkit-backdrop-filter:blur(30px) saturate(1.4); border-top:1px solid rgba(255,255,255,.08); display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); }
 #dock .tab{ display:flex; flex-direction:column; align-items:center; gap:3px; color:rgba(255,255,255,.62); font-size:12px; font-weight:500; padding:2px 0; -webkit-tap-highlight-color:transparent; }
 #dock .tab .ti{ position:relative; width:28px; height:28px; display:flex; align-items:center; justify-content:center; }
 #dock .tab .i{ width:27px; height:27px; stroke-width:1.9; }
@@ -201,7 +206,7 @@ textarea{ min-height:80px; resize:vertical; }
 #spSend .i{ width:24px; height:24px; stroke-width:2.4; } #spSend:active{ transform:scale(.9); } #spSend:disabled, #spSend.leer{ opacity:.4; }
 #spRes{ overflow-y:auto; overscroll-behavior:contain; flex:1; min-height:0; margin-top:4px; padding-bottom:calc(var(--sab) + 45vh); color:var(--text); -webkit-overflow-scrolling:touch; }
 #spRes .sec h3{ color:rgba(255,255,255,.75); } #spRes .hinweis{ color:rgba(255,255,255,.75); margin:12px 6px 0; }
-body.spot-on{ overflow:hidden; }
+body.spot-on #lauf{ overflow:hidden; }
 #zug{ position:fixed; z-index:36; top:calc(var(--sat) + 8px + var(--glas, 0px)); left:50%; transform:translate(-50%,-30px); background:rgba(30,30,30,.9); color:#fff; border-radius:20px; padding:9px 16px; font-size:14px; font-weight:600; opacity:0; pointer-events:none; white-space:nowrap; }
 #zug.los{ background:#d9532f; }
 #toast{ position:fixed;
@@ -328,7 +333,7 @@ body.p2 #seiten{ transform:translateX(calc(-100% / 3)); } body.p3 #seiten{ trans
 </style>
 </head>
 <body>
-<div id="home">
+<div id="lauf"><div id="home">
   <div class="top">
     <div class="acts">
       <span id="editbar" style="gap:8px"><button class="pillbtn" id="bNewFolder">＋ Ordner</button><button class="pillbtn" id="bLogout" hidden>Abmelden</button></span>
@@ -350,6 +355,8 @@ body.p2 #seiten{ transform:translateX(calc(-100% / 3)); } body.p3 #seiten{ trans
     </div>
   </div>
 </div>
+</div>
+<div id="oben" aria-hidden="true"></div>
 <div id="dock"></div>
 <div id="fol"><div class="panel"><div id="folName"></div><div class="box" id="folBox"></div><div class="hint" id="folHint"></div></div></div>
 <div id="sheet"><div class="s"><div class="grab"></div><div class="shead" id="sHead"></div><div class="sbody" id="sBody"></div></div></div>
@@ -1035,7 +1042,7 @@ function seite(n){
   SEITE = n; [1, 2, 3].forEach(i => $('#s' + i).classList.remove('ruht'));
   const s = $('#seiten'); s.classList.remove('zieh'); s.style.transform = '';
   document.body.classList.toggle('p2', n === 2); document.body.classList.toggle('p3', n === 3);
-  if(scrollY > 0) scrollTo(0, 0);
+  $('#lauf').scrollTop = 0;
   clearTimeout(seite.t); seite.t = setTimeout(() => [1, 2, 3].forEach(i => { if(i !== SEITE) $('#s' + i).classList.add('ruht'); }), 470);
   document.querySelectorAll('#dock [data-dock]').forEach(el => el.classList.toggle('on', el.dataset.dock === SEITEN[n - 1]));
 }
@@ -1161,6 +1168,10 @@ function appHoehe(){
   document.body.appendChild(p); const oben = p.offsetHeight; p.remove();
   if(sa && voll - innerHeight > (oben ? 20 : 80)) st.setProperty('--dockB', '8px'); else st.removeProperty('--dockB');
 }
+/* Nach der Tastatur laesst iOS das Dokument manchmal verschoben stehen: zuruecksetzen, sonst haengt die Leiste zu hoch */
+const seiteGerade = () => { const a = document.activeElement; if((scrollY || scrollX) && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) scrollTo(0, 0); };
+addEventListener('focusout', () => setTimeout(seiteGerade, 120)); addEventListener('scroll', () => setTimeout(seiteGerade, 200)); if(window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(seiteGerade, 120));
+$('#lauf').addEventListener('scroll', () => document.body.classList.toggle('unten', $('#lauf').scrollTop > 6), {passive: true});
 appHoehe(); addEventListener('resize', appHoehe); addEventListener('orientationchange', () => setTimeout(appHoehe, 300));
 /* "2026-12-11 09:57" ->"Stand heute, 09:57" / "gestern" / "10.12., 09:57" */
 function standText(s){
@@ -1194,7 +1205,7 @@ function openSheet(head, body, rechts){
   const offen = $('#sheet').classList.contains('on');
   $('#sHead').innerHTML = (NAV.length || rechts ? '<button class="zur" id="sZur" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' : '') + head + (rechts || '<button class="x" id="sClose">Fertig</button>'); $('#sBody').innerHTML = body; $('#sBody').scrollTop = 0;
   if(offen) for(const el of [$('#sHead'), $('#sBody')]){ el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }   /* Inhalt wechselt: sanft einblenden */
-  $('#home').style.setProperty('--scrollY', scrollY + 'px'); $('#sheet').classList.add('on'); document.body.classList.add('sheet-on'); if($('#sClose')) $('#sClose').onclick = closeSheet;
+  $('#home').style.setProperty('--scrollY', $('#lauf').scrollTop + 'px'); $('#sheet').classList.add('on'); document.body.classList.add('sheet-on'); if($('#sClose')) $('#sClose').onclick = closeSheet;
   if($('#sZur')) $('#sZur').onclick = zurueck;
 }
 function closeSheet(){ NAV = []; VIEW = null; $('#sheet').classList.remove('on'); document.body.classList.remove('sheet-on'); render(); }
@@ -1683,7 +1694,7 @@ function termineListe(){
   return out.filter(t => t.rem || t.n >= -7).sort(   /* offene Erinnerungen bleiben sichtbar, bis sie erledigt sind */(a,b) => a.d - b.d);
 }
 function openDock(k){
-  if(SEITEN.includes(k)){ const n = SEITEN.indexOf(k) + 1; if(n === SEITE) scrollTo({top: 0, behavior: 'smooth'}); else seite(n); return; }
+  if(SEITEN.includes(k)){ const n = SEITEN.indexOf(k) + 1; if(n === SEITE) $('#lauf').scrollTo({top: 0, behavior: 'smooth'}); else seite(n); return; }
   if(k === 'scan'){ merken(); openScan(); return; }
   ansicht(k);
   if(k === 'du'){
@@ -1817,7 +1828,7 @@ $('#spSend').onclick = () => {
     if(t.closest('#spot, #dock, #sHead, .grab, input, textarea, select')) return;
     if($('#sheet').classList.contains('on')){ if(!t.closest('#sBody') || $('#sBody').scrollTop > 0) return; }
     else if(OPENF){ const b = t.closest('#folBox'); if(b && b.scrollTop > 0) return; }
-    else if(scrollY > 0) return;
+    else if($('#lauf').scrollTop > 0) return;
     x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
   }, {passive: true});
   addEventListener('touchmove', e => {
