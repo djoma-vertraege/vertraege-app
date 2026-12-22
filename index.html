@@ -93,6 +93,7 @@ html{ background:var(--bg1); }   /* falls iOS doch einen Rand zeigt: dieselbe Fa
 .edit .app:nth-child(2n) .ic{ animation-delay:-.14s; }
 .edit .app{ touch-action:none; }
 .app.drag-src{ opacity:.25; }
+.fdel{ position:absolute; top:-7px; left:-7px; width:24px; height:24px; border-radius:12px; background:#8e8e93; color:#fff; font-size:20px; font-weight:700; line-height:22px; text-align:center; box-shadow:0 1px 3px rgba(0,0,0,.35); z-index:3; animation:none; }
 .app.drop-into .ic{ outline:3px solid #fff; outline-offset:3px; }
 .app.drop-before::before{ content:""; position:absolute; left:-5px; top:6px; width:3px; height:var(--icon); background:#fff; border-radius:2px; }
 .ghost{ position:fixed; z-index:50; pointer-events:none; transform:translate(-50%,-50%) scale(1.12); }
@@ -1094,7 +1095,7 @@ function appHtml(x){
   }
   const vs = x.ids.map(vById).filter(v => v && (EDIT || sichtbar(v)));
   const n = vs.reduce((s, v) => s + badgeOf(v), 0), du = vs.reduce((s, v) => s + duOf(v), 0);
-  return `<div class="app folder" data-f="${esc(x.id)}"><div class="ic">${vs.slice(0, 9).map(v => `<span class="mini">${iconInner(v)}</span>`).join('')}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : du ? `<span class="badge du">${du}</span>` : ''}</div><div class="lbl">${esc(x.name)}</div></div>`;
+  return `<div class="app folder" data-f="${esc(x.id)}"><div class="ic">${EDIT ? `<span class="fdel" data-fdel="${esc(x.id)}" role="button" aria-label="Ordner löschen">–</span>` : ''}${vs.slice(0, 9).map(v => `<span class="mini">${iconInner(v)}</span>`).join('')}${n ? `<span class="badge">${n > 99 ? '99+' : n}</span>` : du ? `<span class="badge du">${du}</span>` : ''}</div><div class="lbl">${esc(x.name)}</div></div>`;
 }
 function kurzName(v){
   const n = String(v.anbieter).replace(/\s*\((.*?)\)\s*/g, ' ').replace(/\b(GmbH|AG|SE|VVaG|a\.G\.|eG|KG)\b\.?/g, '').replace(/\s+/g, ' ').trim();
@@ -1879,7 +1880,15 @@ function wo(id){ /* liefert {list, index, ordner} */
   for(const f of LAYOUT.items) if(f.t === 'f'){ const k = f.ids.indexOf(id); if(k >= 0) return {list: f.ids, i: k, f}; }
   return null;
 }
+/* Ordner loeschen (22.12.2026): "–" im Wackelmodus; die Vertraege darin stehen danach einzeln an seiner Stelle */
+async function ordnerWeg(id){
+  const k = LAYOUT.items.findIndex(x => x && x.t === 'f' && x.id === id); if(k < 0) return;
+  const f = LAYOUT.items[k], ids = f.ids.filter(i => vById(i) && !LAYOUT.items.includes(i));
+  LAYOUT.items.splice(k, 1, ...ids); await speichereLayout(); render();
+  toast(ids.length ? `Ordner „${f.name}“ gelöscht, ${ids.length === 1 ? 'der Vertrag liegt' : ids.length + ' Verträge liegen'} jetzt einzeln da.` : `Ordner „${f.name}“ gelöscht.`);
+}
 function onDown(e){
+  const fd = e.target.closest('[data-fdel]'); if(fd && EDIT){ e.preventDefault(); e.stopPropagation(); press = null; ordnerWeg(fd.dataset.fdel); return; }
   const el = e.target.closest('.app'); if(!el || e.button > 0) return;
   if(el.dataset.dock){ return; }
   press = {el, x: e.clientX, y: e.clientY, t: setTimeout(() => { if(!EDIT){ EDIT = true; render(); if(navigator.vibrate) navigator.vibrate(15); press = null; } }, 550), moved: false};
@@ -1951,7 +1960,9 @@ document.addEventListener('pointerup', onUp);
 document.addEventListener('pointercancel', () => { if(press){ clearTimeout(press.t); press = null; } if(drag){ drag.g.remove(); drag.el.classList.remove('drag-src'); drag = null; } });
 $('#dock').addEventListener('click', e => { const el = e.target.closest('[data-dock]'); if(el) openDock(el.dataset.dock); });
 document.addEventListener('contextmenu', e => { if(e.target.closest('.app')) e.preventDefault(); });
-$('#bEdit').onclick = () => { EDIT = !EDIT; render(); };
+$('#bEdit').onclick = async () => { EDIT = !EDIT;
+  if(!EDIT){ const n = LAYOUT.items.length; LAYOUT.items = LAYOUT.items.filter(x => !(x && x.t === 'f' && !x.ids.some(i => vById(i)))); if(LAYOUT.items.length !== n) await speichereLayout(); }
+  render(); };
 $('#bNewFolder').onclick = async () => { const nf = {t: 'f', id: 'f' + Date.now().toString(36), name: 'Neuer Ordner', ids: []}; LAYOUT.items.unshift(nf); await speichereLayout(); render(); openFolder(nf.id); };
 $('#hSub').addEventListener('click', e => { if(e.target.closest('#bReload')) start(true); });
 $('#namen').addEventListener('click', e => { const b = e.target.closest('[data-person]'); if(!b) return; const p = b.dataset.person; weich(() => { if(!AUS.delete(p)) AUS.add(p); LS.set('aus', [...AUS]); render(); $('#namen').scrollLeft = 0; }); });
