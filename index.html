@@ -273,6 +273,9 @@ body.p2 #seiten{ transform:translateX(-50%); }
 @media (min-width:700px){ #widgets{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
 .wg{ background:var(--glass); border-radius:18px; padding:10px 12px 9px; min-width:0; overflow:hidden; }
 .wg h3{ margin:0; font-size:13px; font-weight:600; opacity:.85; }
+.wk{ display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.wpf{ flex:none; font-size:12px; font-weight:600; color:#fff; background:rgba(255,255,255,.16); border-radius:10px; padding:3px 9px; line-height:1.2; }
+.fxw{ width:170px; text-align:left; }
 .wg .wz{ font-size:19px; font-weight:700; letter-spacing:-.3px; margin:1px 0 2px; } .wg .wz small{ font-size:12px; font-weight:500; opacity:.8; letter-spacing:0; }
 .plot{ display:flex; gap:5px; margin-top:12px; }
 .achse{ position:relative; flex:none; height:76px; font-size:10.5px; opacity:.7; } .achse span{ position:absolute; right:0; transform:translateY(50%); white-space:nowrap; line-height:1; }
@@ -458,7 +461,7 @@ const SNAP = {
   roh: '',   /* zuletzt gemerkter Stand, zum Vergleich "hat sich etwas geaendert?" */
   async lege(k, text){ const iv = crypto.getRandomValues(new Uint8Array(12)); await KS.set(k, {iv, c: await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await KS.key(), new TextEncoder().encode(text))}); },
   async hole(k){ const x = await KS.get(k); if(!x) return null; try{ return new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: x.iv}, await KS.key(), x.c)); }catch(e){ return null; } },
-  text(){ const {auftraege, erinnerungen, erledigt: e, kinderbetreuung, ...d} = D; return JSON.stringify({d, jobs, reminders, erledigt, kiba, lauf: LAUF, layout: LAYOUT, tag: LAYOUT_TAG}); },
+  text(){ const {auftraege, erinnerungen, erledigt: e, kinderbetreuung, fixkosten, ...d} = D; return JSON.stringify({d, jobs, reminders, erledigt, kiba, fix, lauf: LAUF, layout: LAYOUT, tag: LAYOUT_TAG}); },
   /* Rueckgabe: true = Stand hat sich geaendert */
   sichern(){
     if(MODE !== 'onedrive' || !V.length || !LAYOUT) return true;
@@ -471,7 +474,7 @@ const SNAP = {
       const s = JSON.parse(t), l = JSON.parse(lt || 'null');
       if(l) for(const [p, x] of Object.entries(l.bilder)){ const [k, b] = x.u.split(','), a = Uint8Array.from(atob(b), c => c.charCodeAt(0)); LOGOBILD[p] = {url: URL.createObjectURL(new Blob([a], {type: k.slice(5).split(';')[0]})), kachel: x.kachel, u: x.u}; }
       LOGOZEIT = l ? l.ts : 0;
-      D = {...s.d, auftraege: [], erinnerungen: [], erledigt: [], kinderbetreuung: []}; jobs = s.jobs; reminders = s.reminders; erledigt = s.erledigt; kiba = s.kiba; LAUF = s.lauf;
+      D = {...s.d, auftraege: [], erinnerungen: [], erledigt: [], kinderbetreuung: []}; jobs = s.jobs; reminders = s.reminders; erledigt = s.erledigt; kiba = s.kiba; fix = s.fix || []; LAUF = s.lauf;
       ungespeichertes(0); aufbereiten(); await ladeLayout({l: s.layout, tag: s.tag}); SNAP.roh = t; render(); return true;
     }catch(e){ V = []; return false; }
   }
@@ -548,6 +551,8 @@ let D = {vertraege: [], dateien: [], logos: [], erinnerungen: [], auftraege: [],
 let jobs = [], reminders = [], erledigt = [], V = [], LOGOS = {};
 /* Fahrtkosten-Abrechnung je Quartal (cockpit/kinderbetreuung.json): Einträge "JJJJ-Qn" (tage, km, satz, betrag), Eintrag "satz" = Vorgabe */
 let kiba = [];
+/* Fixkosten, die der Nutzer in der App aendert oder neu eintraegt (cockpit/fixkosten.json, 22.12.2026) */
+let fix = [];
 /* Eigene Inhaber kommen aus den Daten (daten.js „eigene“), damit keine Namen im öffentlichen Code stehen.
    Ohne Angabe: die Personen aus dem häufigsten gemeinsamen Inhaber („A & B“). */
 let EIGENE = [''];
@@ -575,16 +580,18 @@ async function ladeDaten(neu){
     D = window.COCKPIT;
     jobs = mergeById(LS.get('jobsLokal', []), D.auftraege); reminders = D.erinnerungen || []; erledigt = D.erledigt || [];
     kiba = mergeById(LS.get('kibaLokal', []), D.kinderbetreuung || []);
+    fix = mergeById(LS.get('fixLokal', []), D.fixkosten || []);
   } else {
     BASIS = await findeBasis();
     const seit = Date.now(), hole = n => SRC.json('cockpit/' + n + '.json');
     /* alles gleichzeitig holen; uebernommen wird erst, wenn alles da ist */
-    const [t, a, e, r, v, k, lauf, lay] = await Promise.all([SRC.text('cockpit/daten.js'), ...['auftraege', 'erinnerungen', 'erledigt', 'vertraege', 'kinderbetreuung'].map(hole), hole('lauf').catch(() => null), layoutHolen()]);
+    const [t, a, e, r, v, k, fx, lauf, lay] = await Promise.all([SRC.text('cockpit/daten.js'), ...['auftraege', 'erinnerungen', 'erledigt', 'vertraege', 'kinderbetreuung'].map(hole), hole('fixkosten').catch(() => null), hole('lauf').catch(() => null), layoutHolen()]);
     if(!t) throw new Error('cockpit/daten.js fehlt im OneDrive-Ordner');
     const neuD = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
     while(drag) await new Promise(f => setTimeout(f, 200));   /* nicht mitten im Verschieben austauschen */
     D = neuD; LAYNEU = lay;
     kiba = mergeById(Array.isArray(k) ? k : [], D.kinderbetreuung || []);
+    fix = mergeById(Array.isArray(fx) ? fx : [], D.fixkosten || []);
     jobs = mergeById(a || [], D.auftraege); reminders = mergeById(e || [], D.erinnerungen); erledigt = mergeById(r || [], D.erledigt);
     LAUF = lauf;
     if(Array.isArray(v)) D.vertraege = v;   /* vertraege.json ist aktueller als daten.js */
@@ -605,6 +612,7 @@ function aufbereiten(){
   V = (D.vertraege || []).filter(v => v && !v.geloescht).map(v => ({...v, id: String(v.id), kategorie: v.kategorie || 'Sonstiges', anbieter: v.anbieter || '',
     fremd: !EIGENE.includes(String(v.inhaber || '').trim()), ende: /^(beendet|gekündigt)/i.test(String(v.status || '')), fd: fristOf(v), bd: parseDate(v.beginn),
     kosten: v.kosten === '' || v.kosten == null || isNaN(Number(v.kosten)) ? null : Number(v.kosten)}));
+  fixAnwenden();
   logosSetzen();
   gesehenStart();
 }
@@ -689,13 +697,13 @@ function zeitleiste90(){
 /* Speichern im Hintergrund (16.12.2026): sichern() merkt die Aenderung auf dem Geraet (LS 'warte') und kehrt sofort zurueck, die Oberflaeche
    wartet nicht. Geschrieben wird nur die betroffene Datei: lesen, nach id zusammenfuehren, mit If-Match schreiben. Was nicht ankam
    (kein Netz, App geschlossen), bleibt gemerkt und wird beim naechsten Start, bei Rueckkehr in die App oder mit neuem Netz nachgeholt. */
-const DATEI = {auftraege: [() => jobs, x => jobs = x], erinnerungen: [() => reminders, x => reminders = x], erledigt: [() => erledigt, x => erledigt = x], kinderbetreuung: [() => kiba, x => kiba = x]};
+const DATEI = {auftraege: [() => jobs, x => jobs = x], erinnerungen: [() => reminders, x => reminders = x], erledigt: [() => erledigt, x => erledigt = x], kinderbetreuung: [() => kiba, x => kiba = x], fixkosten: [() => fix, x => fix = x]};
 let WARTE = LS.get('warte', {}) || {}, SICHERT = null;
 const GESPEICHERT = {};   /* Datei -> id -> {x, t}: gerade gespeichert; ein gleichzeitig laufendes Laden kennt das evtl. noch nicht */
 const wartend = () => Object.values(WARTE).reduce((n, o) => n + Object.keys(o).length, 0);
 function sichern(name, x){ (WARTE[name] = WARTE[name] || {})[x.id] = x; LS.set('warte', WARTE); return speichern(); }
 function speichern(){
-  if(MODE === 'vorschau'){ WARTE = {}; LS.set('warte', WARTE); LS.set('jobsLokal', jobs.filter(j => j.quelle === 'App')); LS.set('kibaLokal', kiba); return Promise.resolve(true); }
+  if(MODE === 'vorschau'){ WARTE = {}; LS.set('warte', WARTE); LS.set('jobsLokal', jobs.filter(j => j.quelle === 'App')); LS.set('kibaLokal', kiba); LS.set('fixLokal', fix); return Promise.resolve(true); }
   if(!SICHERT) SICHERT = (async () => {   /* nur ein Lauf gleichzeitig; was waehrenddessen dazukommt, nimmt die naechste Runde mit */
     while(wartend()){
       const fehler = (await Promise.all(Object.keys(WARTE).map(schreibe))).filter(Boolean);
@@ -1002,12 +1010,12 @@ function widgetsHtml(){
     ${z.length ? diagramm(z.map((x, i) => ({segs: [[x.fertig, '#7ee0a1'], [x.offen, 'var(--orange)']], lab: monKurz(x.m), wb: 'auf:' + i, aria: `${monLang(x.m)}: ${x.fertig + x.offen} Aufträge`, top: x.fertig + x.offen})), ax1, x => String(x)) : '<div class="wf">Noch keine Aufträge.</div>'}
     <div class="wl"><span><i style="background:#7ee0a1"></i>erledigt</span><span><i style="background:var(--orange)"></i>offen</span></div><div class="wf" id="wf-auf">Balken antippen zeigt die Zahl.</div></div>`;
   /* Zahlungen: 3 Monate zurueck, 12 voraus, je Monat die echten Abbuchungen. Achse beginnt knapp unter dem kleinsten Monat. */
-  const da = V.filter(sichtbar), eig = da.filter(v => !v.fremd), basis = eig.length ? eig : da;
+  const da = V.filter(sichtbar), eig = da.filter(v => !v.fremd), basis = (eig.length ? eig : da).concat(fixNeue());
   const ms2 = monate(-3, 12), k = ms2.map(m => zahlungImMonat(basis, m)), h = 3, jetzt = k[h].sum;
   const plan = k.slice(h + 1), schnitt = plan.reduce((s, x) => s + x.sum, 0) / plan.length;
   const lo = Math.min(...k.map(x => x.sum)), hi = Math.max(...k.map(x => x.sum)), ax2 = achse(Math.max(0, lo - (hi - lo || hi * .1) * .35), hi, 3, false);
   const eurK = x => Math.round(x).toLocaleString('de-DE');
-  const w2 = `<div class="wg"><h3>Zahlungen pro Monat</h3><div class="wz">${eur(jetzt)} <small>diesen Monat · Ø ${Math.round(schnitt).toLocaleString('de-DE')} € danach</small></div>
+  const w2 = `<div class="wg"><div class="wk"><h3>Zahlungen pro Monat</h3><button class="wpf" data-fix aria-label="Fixkosten ansehen und ändern">Fixkosten ›</button></div><div class="wz">${eur(jetzt)} <small>diesen Monat · Ø ${Math.round(schnitt).toLocaleString('de-DE')} € danach</small></div>
     ${diagramm(k.map((x, i) => ({segs: [[x.sum, i < h ? 'rgba(255,255,255,.45)' : i === h ? '#fff' : '#8ab8ff']], lab: i === h ? 'heute' : (i - h) % 3 === 0 ? monKurz(ms2[i]) + (ms2[i].getMonth() === 0 ? ' ' + String(ms2[i].getFullYear()).slice(2) : '') : '', wb: 'zahl:' + i, aria: `${monLang(ms2[i])}: ${eur(x.sum)}`, sel: i === h})), ax2, eurK)}
     <div class="wl"><span><i style="background:rgba(255,255,255,.45)"></i>bisher</span><span><i style="background:#fff"></i>dieser Monat</span><span><i style="background:#8ab8ff"></i>geplant</span></div>
     <div class="wf" id="wf-zahl">Monat antippen zeigt, was abgebucht wird. Jahresbeiträge stehen im Monat der Abbuchung.</div></div>`;
@@ -1116,7 +1124,7 @@ function render(){
   /* keine Startanimation mehr: die Symbole stehen sofort da (Wunsch 22.12.2026) */
   if(!render.intro && LAYOUT.items.length) render.intro = true;
   const neu = V.reduce((s, v) => s + badgeOf(v), 0);
-  const da = V.filter(sichtbar), eig = da.filter(v => !v.fremd), basis = eig.length ? eig : da;
+  const da = V.filter(sichtbar), eig = da.filter(v => !v.fremd), basis = (eig.length ? eig : da).concat(fixNeue());
   $('#hSub').innerHTML = `<span class="chip">${basis.filter(v => !v.ende).length} aktiv</span><span class="chip">${eur(kostenHeute(basis))} / Monat</span>${neu ? `<span class="chip neu"><i></i>${neu} neu</span>` : ''}<button class="stand" id="bReload" title="Neu laden" aria-label="${standText(D.stand)}, neu laden">${standText(D.stand)} <i class="dreh">↻</i></button>${MODE === 'vorschau' ? `<span class="chip">${BEISPIEL ? 'Testmodus' : 'Vorschau'}</span>` : ''}`;
   if(OPENF) renderFolder();
 }
@@ -1171,6 +1179,8 @@ function zurueck(){
   if(n.k === 'vertrag') openVertrag(n.id);
   else if(n.k === 'aufgabe') openAufgabe(n.id);
   else if(n.k === 'vgl'){ openVergleich(n.id, n.vid); SHEETV = n.vid; }
+  else if(n.k === 'fix') openFix();
+  else if(n.k === 'fixe') openFixEdit(n.id);
   else openDock(n.k);
   $('#sBody').scrollTop = n.y;
 }
@@ -1310,6 +1320,103 @@ function openVergleich(i, vid){
   ansicht('vgl', i, vid);
   openSheet(`<div class="ic">${ico('search')}</div><div><h2>${esc(x.titel || c.titel)}</h2><div class="k">Vergleich${x.datum ? ' · ' + fmt(parseDate(x.datum)) : ''}</div></div>`, b);
   klappKategorien('vgl', ['Aktuell', 'Empfehlung', 'Angebote', 'Nächste Schritte']);
+}
+/* --- Fixkosten aendern (22.12.2026): Knopf "Fixkosten ›" am Widget "Zahlungen pro Monat".
+   cockpit/fixkosten.json: id "v:<Vertrag>" (Aenderung) oder "n:<Zeit>" (neu), kosten = € je Monat, zahlung = {rhythmus, betrag, faellig} oder null,
+   alt = Wert vorher, status offen | uebernommen | abweichung | verworfen, hinweis (von Claude), auftrag (id des Pruefauftrags).
+   offen und abweichung wirken sofort; Claude gleicht mit den Unterlagen ab, traegt in vertraege.json ein und setzt dann uebernommen. --- */
+const RHY = [['monatlich', 'monatlich'], ['vierteljaehrlich', 'vierteljährlich'], ['halbjaehrlich', 'halbjährlich'], ['jaehrlich', 'jährlich']];
+const rhyName = r => (RHY.find(x => x[0] === r) || RHY[0])[1];
+const fixWirkt = f => f && !f.geloescht && (!f.status || f.status === 'offen' || f.status === 'abweichung');
+const fixZ = z => z && ZR[z.rhythmus] > 1 && +z.betrag ? z : null;
+function fixAnwenden(){
+  fix.filter(fixWirkt).forEach(f => {
+    const v = f.vertragId ? V.find(x => x.id === String(f.vertragId)) : null; if(!v) return;
+    if(!v.fixAlt) v.fixAlt = {kosten: v.kosten, zahlung: v.zahlung || null};
+    const z = fixZ(f.zahlung);
+    v.kosten = z ? Math.round(z.betrag / ZR[z.rhythmus] * 100) / 100 : f.kosten == null ? null : Number(f.kosten);
+    v.zahlung = z ? {...z, quelle: 'App', angenommen: false} : null; v.fix = f;
+  });
+}
+const fixInhaber = () => EIGENE.find(x => /&/.test(x)) || EIGENE.find(Boolean) || '';
+function fixNeue(){
+  return fix.filter(f => fixWirkt(f) && String(f.id).startsWith('n:') && !f.vertragId).map(f => {
+    const z = fixZ(f.zahlung);
+    return {id: String(f.id), kategorie: f.kategorie || 'Sonstiges', anbieter: f.name || 'Neu', art: 'von dir eingetragen', status: 'Aktiv', inhaber: f.inhaber || fixInhaber(),
+      fremd: false, ende: false, fd: null, bd: null, kosten: z ? Math.round(z.betrag / ZR[z.rhythmus] * 100) / 100 : Number(f.kosten) || 0, zahlung: z ? {...z} : null, neuApp: true, fix: f};
+  });
+}
+const proMonat = v => fixZ(v.zahlung) ? v.zahlung.betrag / ZR[v.zahlung.rhythmus] : (v.kosten || 0);
+const faelligMon = z => (parseInt(String(z.faellig || '').split('.')[1], 10) || 1);
+const fixBetragText = v => { const z = v && fixZ(v.zahlung); return z ? `${eur(+z.betrag)} ${rhyName(z.rhythmus)}, im ${MONATE[faelligMon(z) - 1]}` : v && v.kosten != null ? eur(+v.kosten) + ' monatlich' : 'kein Betrag'; };
+function fixListe(){
+  const ak = v => { const st = String(v.status || '').toLowerCase(); return !v.fremd && sichtbar(v) && /^(aktiv|neu)/.test(st) && !/^aktiv\?/.test(st); };
+  const da = V.filter(ak).concat(fixNeue());
+  return {mit: da.filter(v => v.kosten != null || fixZ(v.zahlung)).sort((a, b) => proMonat(b) - proMonat(a)),
+    ohne: da.filter(v => v.kosten == null && !fixZ(v.zahlung)).sort((a, b) => kurzName(a).localeCompare(kurzName(b), 'de'))};
+}
+function fixTag(f){
+  if(!f) return '';
+  if(f.status === 'abweichung') return `<div><span class="tag t-warn">Weicht von den Unterlagen ab</span></div>${f.hinweis ? `<div class="m">${esc(f.hinweis)}</div>` : ''}`;
+  return `<div><span class="tag t-cl">Deine Angabe · Claude prüft</span></div>`;
+}
+function openFix(){
+  ansicht('fix', '');
+  const {mit, ohne} = fixListe(), summe = mit.reduce((s, v) => s + proMonat(v), 0);
+  const zeile = v => `<div class="row r90" data-fixv="${esc(v.id)}"><div class="ic">${iconInner(v)}</div><div class="t"><b>${esc(kurzName(v))}</b><span class="m">${esc(fixBetragText(v))}</span>${fixTag(v.fix)}</div><span class="m">›</span></div>`;
+  openSheet(`<div><h2>Fixkosten</h2><div class="k">rund ${eur(Math.round(summe))} im Monat, Jahresbeiträge umgerechnet</div></div>`,
+    `<div class="sec"><button class="btn" data-fixneu>+ Neue Fixkosten</button></div>
+    <div class="sec"><h3>Mit Betrag</h3><div class="card">${mit.map(zeile).join('') || '<div class="row m">Noch keine.</div>'}</div></div>` +
+    (ohne.length ? `<div class="sec"><h3>Ohne Betrag</h3><div class="card">${ohne.map(zeile).join('')}</div></div>` : '') +
+    `<div class="sec"><div class="m" style="padding:0 4px">Antippen zum Ändern. Deine Änderung gilt sofort. Claude gleicht sie danach mit den Unterlagen ab und fragt nach, wenn etwas nicht passt.</div></div>`);
+}
+function openFixEdit(id){
+  const l = fixListe(), v = id ? [...l.mit, ...l.ohne].find(x => x.id === id) || null : null;
+  if(id && !v){ zurueck(); return; }
+  ansicht('fixe', id);
+  const neu = !v || v.neuApp, z = v && fixZ(v.zahlung), r = z ? z.rhythmus : 'monatlich';
+  const betrag = z ? z.betrag : v && v.kosten != null ? v.kosten : '', fm = z ? faelligMon(z) : today.getMonth() + 1;
+  const kats = [...new Set(V.map(x => x.kategorie).concat('Sonstiges'))].sort((a, b) => a.localeCompare(b, 'de')), alt = v && !v.neuApp ? (v.fixAlt || {kosten: v.kosten, zahlung: v.zahlung || null}) : null;
+  openSheet(`<div><h2>${v ? esc(kurzName(v)) : 'Neue Fixkosten'}</h2><div class="k">${v && !v.neuApp ? esc(String(v.art || v.kategorie)) : 'gilt sofort im Widget'}</div></div>`,
+    `<div class="sec"><div class="card">
+    ${neu ? `<div class="row kv"><span>Name</span><input class="kin fxw" id="fxName" maxlength="60" value="${esc(v ? v.anbieter : '')}" placeholder="z. B. Fitnessstudio"></div>
+    <div class="row kv"><span>Bereich</span><select class="kin fxw" id="fxKat">${kats.map(k => `<option${k === (v ? v.kategorie : 'Sonstiges') ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></div>` : ''}
+    <div class="row kv"><span>Zahlweise</span><select class="kin fxw" id="fxRhy">${RHY.map(x => `<option value="${x[0]}"${x[0] === r ? ' selected' : ''}>${x[1]}</option>`).join('')}</select></div>
+    <div class="row kv"><span id="fxBl">Betrag</span><input class="kin" id="fxBetrag" type="text" inputmode="decimal" autocomplete="off" value="${esc(betrag === '' ? '' : String(betrag).replace('.', ','))}"></div>
+    <div class="row kv" id="fxMr"><span>Abbuchung im</span><select class="kin fxw" id="fxMon">${MONATE.map((m, i) => `<option value="${i + 1}"${i + 1 === fm ? ' selected' : ''}>${m}</option>`).join('')}</select></div>
+    <div class="row"><div class="m" id="fxInfo"></div>${alt ? `<div class="m">Bisher eingetragen: ${esc(fixBetragText(alt))}</div>` : ''}${v && v.fix ? fixTag(v.fix) : ''}</div>
+    </div><div class="akt"><button class="btn" id="fxSave">Speichern</button>${v && v.neuApp ? '<button class="btn sec2" id="fxDel">Entfernen</button>' : ''}</div></div>`);
+  const info = () => { const rr = $('#fxRhy').value, n = ZR[rr] || 1, b = Number(String($('#fxBetrag').value).replace(',', '.')) || 0;
+    $('#fxMr').hidden = n === 1; $('#fxBl').textContent = n === 1 ? 'Betrag im Monat' : 'Betrag je Zahlung';
+    $('#fxInfo').textContent = b > 0 ? (n === 1 ? `${eur(b)} jeden Monat` : `${eur(b)} alle ${n} Monate, rund ${eur(Math.round(b / n * 100) / 100)} im Monat`) : ''; };
+  $('#fxRhy').onchange = info; $('#fxBetrag').oninput = info; info();
+  $('#fxSave').onclick = e => {
+    if(e.currentTarget.disabled) return;
+    const rr = $('#fxRhy').value, n = ZR[rr] || 1, b = Math.round((Number(String($('#fxBetrag').value).replace(',', '.')) || 0) * 100) / 100;
+    if(neu && !$('#fxName').value.trim()){ toast('Bitte einen Namen eingeben.'); return; }
+    if(!(b > 0)){ toast('Bitte einen Betrag eingeben.'); return; }
+    e.currentTarget.disabled = true;
+    const fid = v && !v.neuApp ? 'v:' + v.id : v ? v.id : 'n:' + Date.now();
+    let f = fix.find(x => x.id === fid); if(!f){ f = {id: fid}; fix.push(f); }
+    Object.assign(f, {vertragId: v && !v.neuApp ? v.id : '', kosten: n === 1 ? b : Math.round(b / n * 100) / 100,
+      zahlung: n === 1 ? null : {rhythmus: rr, betrag: b, faellig: '01.' + String($('#fxMon').value).padStart(2, '0') + '.'}, status: 'offen', hinweis: '', geloescht: false, am: new Date().toLocaleString('de-DE'), ts: Date.now()});
+    if(neu) Object.assign(f, {name: $('#fxName').value.trim(), kategorie: $('#fxKat').value, inhaber: f.inhaber || fixInhaber()}); else f.alt = alt;
+    const name = neu ? f.name : kurzName(v), was = `${name}: ${fixBetragText(f)}`;
+    let j = f.auftrag ? jobs.find(x => String(x.id) === String(f.auftrag) && !x.done) : null;
+    if(!j){ j = {id: Date.now(), am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App'}; jobs.push(j); f.auftrag = j.id; }
+    Object.assign(j, {titel: 'Fixkosten prüfen: ' + name, text: `Fixkosten in der App ${neu ? 'neu eingetragen' : 'geändert'}: ${was}${alt ? ` (bisher: ${fixBetragText(alt)})` : ''}. Eintrag ${f.id} in cockpit/fixkosten.json prüfen und übernehmen.`,
+      fixkosten: f.id, ts: Date.now(), ...(v && !v.neuApp ? {vertragId: v.id} : {})});
+    sichern('fixkosten', f); sichern('auftraege', j);
+    aufbereiten(); render(); zurueck();
+    toast('Gespeichert, gilt sofort. Claude gleicht es mit den Unterlagen ab.' + (MODE === 'vorschau' ? ' (Vorschau: nur hier)' : ''));
+  };
+  if($('#fxDel')) $('#fxDel').onclick = () => {
+    const f = fix.find(x => x.id === v.id); if(!f) return;
+    Object.assign(f, {geloescht: true, status: 'verworfen', ts: Date.now()}); sichern('fixkosten', f);
+    const j = f.auftrag ? jobs.find(x => String(x.id) === String(f.auftrag) && !x.done) : null;
+    if(j){ Object.assign(j, {text: j.text + ' – Vom Nutzer wieder entfernt: nichts übernehmen, Auftrag nur abschließen.', ts: Date.now()}); sichern('auftraege', j); }
+    aufbereiten(); render(); zurueck(); toast('Entfernt.');
+  };
 }
 /* --- Quartalsabrechnung (Fahrtkosten): Tage je Monat eintippen, Betrag sehen, je Quartal speichern --- */
 const KIBA_ID = 'Kinderbetreuung|Betreuungsvereinbarung';
@@ -1704,6 +1811,8 @@ $('#spSend').onclick = () => {
 /* Klicks im Sheet */
 
 $('#sBody').addEventListener('click', e => {
+  const fv = e.target.closest('[data-fixv]'); if(fv){ merken(); openFixEdit(fv.dataset.fixv); return; }
+  if(e.target.closest('[data-fixneu]')){ merken(); openFixEdit(''); return; }
   const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); const vi = vglIndex(o.dataset.open); if(vi >= 0){ const id = SHEETV; merken(); openVergleich(vi, id); SHEETV = id; return; } SRC.open(o.dataset.open); return; }
   if(e.target.closest('[data-claude]')){ merken(); openDock('claude'); return; }
   const cm = e.target.closest('[data-cmp]'); if(cm && !e.target.closest('a')){ merken(); openVergleich(+cm.dataset.cmp, OFFENV); SHEETV = OFFENV; return; }
@@ -1827,7 +1936,7 @@ $('#bNewFolder').onclick = async () => { const nf = {t: 'f', id: 'f' + Date.now(
 $('#hSub').addEventListener('click', e => { if(e.target.closest('#bReload')) start(true); });
 $('#namen').addEventListener('click', e => { const b = e.target.closest('[data-person]'); if(!b) return; const p = b.dataset.person; weich(() => { if(!AUS.delete(p)) AUS.add(p); LS.set('aus', [...AUS]); render(); $('#namen').scrollLeft = 0; }); });
 $('#zeit').addEventListener('click', e => { const g = e.target.closest('[data-dockgo]'); if(g){ openDock(g.dataset.dockgo); return; } const b = e.target.closest('[data-ziel]'); if(b){ merken(); openAufgabe(b.dataset.ziel); } });
-$('#widgets').addEventListener('click', e => { const b = e.target.closest('[data-wb]'); if(!b) return; const [w, i] = b.dataset.wb.split(':'), f = $('#wf-' + w);
+$('#widgets').addEventListener('click', e => { if(e.target.closest('[data-fix]')){ NAV = []; openFix(); return; } const b = e.target.closest('[data-wb]'); if(!b) return; const [w, i] = b.dataset.wb.split(':'), f = $('#wf-' + w);
   b.parentNode.querySelectorAll('.bar').forEach(x => x.classList.toggle('sel', x === b)); if(f && WDATA[w]) f.textContent = WDATA[w][+i]; });
 /* Wischen nach links oeffnet Seite 2 (Ordner), nach rechts zurueck. Nicht beim Bearbeiten und nicht auf der Namenleiste (scrollt selbst seitwaerts). */
 (() => {
