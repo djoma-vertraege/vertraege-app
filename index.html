@@ -1098,7 +1098,7 @@ function appHtml(x){
 }
 function kurzName(v){
   const n = String(v.anbieter).replace(/\s*\((.*?)\)\s*/g, ' ').replace(/\b(GmbH|AG|SE|VVaG|a\.G\.|eG|KG)\b\.?/g, '').replace(/\s+/g, ' ').trim();
-  return /[A-Za-zÄÖÜäöü0-9]/.test(n) ? n : String(v.art || 'Vertrag').split(/[\s(,/–-]+/).filter(Boolean).slice(0, 2).join(' ');
+  return /[A-Za-zÄÖÜäöü0-9]/.test(n) && !/^(Empfänger|Anbieter) offen$/i.test(n) ? n : String(v.art || 'Vertrag').split(/[\s(,/:–-]+/).filter(Boolean).slice(0, 2).join(' ');
 }
 /* Name unter dem Symbol: hoechstens rund 44 Zeichen, an einer Wortgrenze gekuerzt */
 function symbolName(v){
@@ -1333,6 +1333,7 @@ function fixAnwenden(){
   fix.filter(fixWirkt).forEach(f => {
     const v = f.vertragId ? V.find(x => x.id === String(f.vertragId)) : null; if(!v) return;
     if(!v.fixAlt) v.fixAlt = {kosten: v.kosten, zahlung: v.zahlung || null};
+    if(f.loeschen){ v.fixWeg = true; v.fix = f; v.status = 'Beendet (in der App gelöscht)'; v.ende = true; return; }
     const z = fixZ(f.zahlung);
     v.kosten = z ? Math.round(z.betrag / ZR[z.rhythmus] * 100) / 100 : f.kosten == null ? null : Number(f.kosten);
     v.zahlung = z ? {...z, quelle: 'App', angenommen: false} : null; v.fix = f;
@@ -1362,13 +1363,21 @@ function fixTag(f){
 }
 function openFix(){
   ansicht('fix', '');
-  const {mit, ohne} = fixListe(), summe = mit.reduce((s, v) => s + proMonat(v), 0);
+  const {mit, ohne} = fixListe(), summe = mit.reduce((s, v) => s + proMonat(v), 0), weg = V.filter(v => v.fixWeg && !v.fremd && sichtbar(v));
   const zeile = v => `<div class="row r90" data-fixv="${esc(v.id)}"><div class="ic">${iconInner(v)}</div><div class="t"><b>${esc(kurzName(v))}</b><span class="m">${esc(fixBetragText(v))}</span>${fixTag(v.fix)}</div><span class="m">›</span></div>`;
   openSheet(`<div><h2>Fixkosten</h2><div class="k">rund ${eur(Math.round(summe))} im Monat, Jahresbeiträge umgerechnet</div></div>`,
     `<div class="sec"><button class="btn" data-fixneu>+ Neue Fixkosten</button></div>
     <div class="sec"><h3>Mit Betrag</h3><div class="card">${mit.map(zeile).join('') || '<div class="row m">Noch keine.</div>'}</div></div>` +
     (ohne.length ? `<div class="sec"><h3>Ohne Betrag</h3><div class="card">${ohne.map(zeile).join('')}</div></div>` : '') +
-    `<div class="sec"><div class="m" style="padding:0 4px">Antippen zum Ändern. Deine Änderung gilt sofort. Claude gleicht sie danach mit den Unterlagen ab und fragt nach, wenn etwas nicht passt.</div></div>`);
+    (weg.length ? `<div class="sec"><h3>Von dir gelöscht</h3><div class="card">${weg.map(v => `<div class="row r90"><div class="ic">${iconInner(v)}</div><div class="t"><b>${esc(kurzName(v))}</b><span class="m">${esc(fixBetragText(v.fixAlt || v))}</span><div><span class="tag t-cl">Claude prüft</span></div></div><button class="btn sec2" style="margin:0" data-fixback="${esc(v.id)}">Zurückholen</button></div>`).join('')}</div></div>` : '') +
+    `<div class="sec"><div class="m" style="padding:0 4px">Antippen zum Ändern oder Löschen. Deine Änderung gilt sofort. Claude gleicht sie danach mit den Unterlagen ab und fragt nach, wenn etwas nicht passt.</div></div>`);
+}
+function fixZurueck(id){
+  const f = fix.find(x => x.id === 'v:' + id); if(!f) return;
+  Object.assign(f, {loeschen: false, status: 'verworfen', ts: Date.now()}); sichern('fixkosten', f);
+  const j = f.auftrag ? jobs.find(x => String(x.id) === String(f.auftrag) && !x.done) : null;
+  if(j){ Object.assign(j, {text: j.text + ' – Vom Nutzer zurückgeholt: nichts löschen, Auftrag nur abschließen.', ts: Date.now()}); sichern('auftraege', j); }
+  aufbereiten(); render(); openFix(); toast('Zurückgeholt.');
 }
 function openFixEdit(id){
   const l = fixListe(), v = id ? [...l.mit, ...l.ohne].find(x => x.id === id) || null : null;
@@ -1385,7 +1394,7 @@ function openFixEdit(id){
     <div class="row kv"><span id="fxBl">Betrag</span><input class="kin" id="fxBetrag" type="text" inputmode="decimal" autocomplete="off" value="${esc(betrag === '' ? '' : String(betrag).replace('.', ','))}"></div>
     <div class="row kv" id="fxMr"><span>Abbuchung im</span><select class="kin fxw" id="fxMon">${MONATE.map((m, i) => `<option value="${i + 1}"${i + 1 === fm ? ' selected' : ''}>${m}</option>`).join('')}</select></div>
     <div class="row"><div class="m" id="fxInfo"></div>${alt ? `<div class="m">Bisher eingetragen: ${esc(fixBetragText(alt))}</div>` : ''}${v && v.fix ? fixTag(v.fix) : ''}</div>
-    </div><div class="akt"><button class="btn" id="fxSave">Speichern</button>${v && v.neuApp ? '<button class="btn sec2" id="fxDel">Entfernen</button>' : ''}</div></div>`);
+    </div><div class="akt"><button class="btn" id="fxSave">Speichern</button>${v ? '<button class="btn sec2" id="fxDel">Löschen</button>' : ''}</div></div>`);
   const info = () => { const rr = $('#fxRhy').value, n = ZR[rr] || 1, b = Number(String($('#fxBetrag').value).replace(',', '.')) || 0;
     $('#fxMr').hidden = n === 1; $('#fxBl').textContent = n === 1 ? 'Betrag im Monat' : 'Betrag je Zahlung';
     $('#fxInfo').textContent = b > 0 ? (n === 1 ? `${eur(b)} jeden Monat` : `${eur(b)} alle ${n} Monate, rund ${eur(Math.round(b / n * 100) / 100)} im Monat`) : ''; };
@@ -1399,7 +1408,7 @@ function openFixEdit(id){
     const fid = v && !v.neuApp ? 'v:' + v.id : v ? v.id : 'n:' + Date.now();
     let f = fix.find(x => x.id === fid); if(!f){ f = {id: fid}; fix.push(f); }
     Object.assign(f, {vertragId: v && !v.neuApp ? v.id : '', kosten: n === 1 ? b : Math.round(b / n * 100) / 100,
-      zahlung: n === 1 ? null : {rhythmus: rr, betrag: b, faellig: '01.' + String($('#fxMon').value).padStart(2, '0') + '.'}, status: 'offen', hinweis: '', geloescht: false, am: new Date().toLocaleString('de-DE'), ts: Date.now()});
+      zahlung: n === 1 ? null : {rhythmus: rr, betrag: b, faellig: '01.' + String($('#fxMon').value).padStart(2, '0') + '.'}, status: 'offen', hinweis: '', geloescht: false, loeschen: false, am: new Date().toLocaleString('de-DE'), ts: Date.now()});
     if(neu) Object.assign(f, {name: $('#fxName').value.trim(), kategorie: $('#fxKat').value, inhaber: f.inhaber || fixInhaber()}); else f.alt = alt;
     const name = neu ? f.name : kurzName(v), was = `${name}: ${fixBetragText(f)}`;
     let j = f.auftrag ? jobs.find(x => String(x.id) === String(f.auftrag) && !x.done) : null;
@@ -1410,12 +1419,22 @@ function openFixEdit(id){
     aufbereiten(); render(); zurueck();
     toast('Gespeichert, gilt sofort. Claude gleicht es mit den Unterlagen ab.' + (MODE === 'vorschau' ? ' (Vorschau: nur hier)' : ''));
   };
-  if($('#fxDel')) $('#fxDel').onclick = () => {
+  if($('#fxDel')) $('#fxDel').onclick = e => {
+    const k = e.currentTarget; if(!k.dataset.sicher){ k.dataset.sicher = '1'; k.textContent = 'Wirklich löschen?'; k.style.background = 'var(--red, #e5484d)'; k.style.color = '#fff'; return; }
+    if(!v.neuApp){
+      const fid = 'v:' + v.id; let f = fix.find(x => x.id === fid); if(!f){ f = {id: fid}; fix.push(f); }
+      Object.assign(f, {vertragId: v.id, loeschen: true, status: 'offen', hinweis: '', geloescht: false, alt, am: new Date().toLocaleString('de-DE'), ts: Date.now()});
+      let j = f.auftrag ? jobs.find(x => String(x.id) === String(f.auftrag) && !x.done) : null;
+      if(!j){ j = {id: Date.now(), am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App'}; jobs.push(j); f.auftrag = j.id; }
+      Object.assign(j, {titel: 'Fixkosten löschen: ' + kurzName(v), text: `In der App als Fixkosten gelöscht: ${kurzName(v)} (bisher: ${fixBetragText(alt)}). Eintrag ${f.id} in cockpit/fixkosten.json prüfen: Ist der Vertrag beendet oder gekündigt?`, fixkosten: f.id, vertragId: v.id, ts: Date.now()});
+      sichern('fixkosten', f); sichern('auftraege', j);
+      aufbereiten(); render(); zurueck(); toast('Gelöscht, zählt nicht mehr mit. Claude prüft es gegen die Unterlagen.'); return;
+    }
     const f = fix.find(x => x.id === v.id); if(!f) return;
     Object.assign(f, {geloescht: true, status: 'verworfen', ts: Date.now()}); sichern('fixkosten', f);
     const j = f.auftrag ? jobs.find(x => String(x.id) === String(f.auftrag) && !x.done) : null;
     if(j){ Object.assign(j, {text: j.text + ' – Vom Nutzer wieder entfernt: nichts übernehmen, Auftrag nur abschließen.', ts: Date.now()}); sichern('auftraege', j); }
-    aufbereiten(); render(); zurueck(); toast('Entfernt.');
+    aufbereiten(); render(); zurueck(); toast('Gelöscht.');
   };
 }
 /* --- Quartalsabrechnung (Fahrtkosten): Tage je Monat eintippen, Betrag sehen, je Quartal speichern --- */
@@ -1813,6 +1832,7 @@ $('#spSend').onclick = () => {
 $('#sBody').addEventListener('click', e => {
   const fv = e.target.closest('[data-fixv]'); if(fv){ merken(); openFixEdit(fv.dataset.fixv); return; }
   if(e.target.closest('[data-fixneu]')){ merken(); openFixEdit(''); return; }
+  const fb = e.target.closest('[data-fixback]'); if(fb){ fixZurueck(fb.dataset.fixback); return; }
   const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); const vi = vglIndex(o.dataset.open); if(vi >= 0){ const id = SHEETV; merken(); openVergleich(vi, id); SHEETV = id; return; } SRC.open(o.dataset.open); return; }
   if(e.target.closest('[data-claude]')){ merken(); openDock('claude'); return; }
   const cm = e.target.closest('[data-cmp]'); if(cm && !e.target.closest('a')){ merken(); openVergleich(+cm.dataset.cmp, OFFENV); SHEETV = OFFENV; return; }
