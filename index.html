@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<!-- Statusleiste durchsichtig auf allen iPhones (22.12.2026): aeltere iPhones/iOS zeigten sonst oben einen festen Balken und die Seite begann darunter -->
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Verträge">
 <meta name="theme-color" content="#1d2b44">
 <meta name="referrer" content="no-referrer">
@@ -1156,7 +1158,8 @@ function appHoehe(){
   document.body.appendChild(p); const oben = p.offsetHeight; p.remove();
   if(sa && voll - innerHeight > (oben ? 20 : 80)) st.setProperty('--dockB', '8px'); else st.removeProperty('--dockB');
   /* Kopf unter der Statusleiste dieses Handys beginnen lassen: iOS macht den Rand darunter unscharf, etwa ein Viertel ihrer Hoehe */
-  if(sa && oben) st.setProperty('--kopf', Math.round(Math.max(10, oben * .25)) + 'px'); else st.removeProperty('--kopf');
+  /* Handys ohne Notch (Statusleiste rund 20 Punkte): fester Abstand von 14 Punkten, damit Uhrzeit und Knoepfe nicht aneinanderstossen */
+  if(sa && oben) st.setProperty('--kopf', Math.round(oben < 30 ? 14 : Math.max(10, oben * .25)) + 'px'); else st.removeProperty('--kopf');
 }
 appHoehe(); addEventListener('resize', appHoehe); addEventListener('orientationchange', () => setTimeout(appHoehe, 300));
 /* "2026-12-11 09:57" ->"Stand heute, 09:57" / "gestern" / "10.12., 09:57" */
