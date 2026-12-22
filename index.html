@@ -439,8 +439,11 @@ const AUTH = {
 };
 /* Kleiner Schlüssel-Speicher in IndexedDB (CryptoKey bleibt nicht exportierbar) */
 const KS = {
-  db(){ return new Promise((res, rej) => { const r = indexedDB.open('vapp', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
-  async op(mode, fn){ try{ const db = await KS.db(); return await new Promise(res => { const t = db.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => res(q && q.result); t.onerror = () => res(null); }); }catch(e){ return null; } },
+  /* eine Verbindung fuer die ganze Sitzung (schnellerer Start); bricht sie ab, wird sie neu geoeffnet */
+  db(){ return KS.p || (KS.p = new Promise((res, rej) => { const r = indexedDB.open('vapp', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => { const d = r.result; d.onclose = d.onversionchange = () => { try{ d.close(); }catch(e){} KS.p = null; }; res(d); }; r.onerror = () => { KS.p = null; rej(r.error); }; })); },
+  async op(mode, fn){ try{ return await KS.op1(mode, fn); }catch(e){ KS.p = null; try{ return await KS.op1(mode, fn); }catch(e2){ return null; } } },
+  async op1(mode, fn){ const db = await KS.db(); return await new Promise(res => { const t = db.transaction('kv', mode), q = fn(t.objectStore('kv')); t.oncomplete = () => res(q && q.result); t.onerror = () => res(null); }); },
   get: k => KS.op('readonly', s => s.get(k)),
   set: (k, v) => KS.op('readwrite', s => s.put(v, k)),
   del: k => KS.op('readwrite', s => s.delete(k)),
@@ -463,9 +466,9 @@ const SNAP = {
     SNAP.roh = t; SNAP.lege('snap', t).catch(() => {}); return true;
   },
   async zeigen(){
-    const t = await SNAP.hole('snap'); if(!t || V.length) return false;
+    const [t, lt] = await Promise.all([SNAP.hole('snap'), SNAP.hole('logos')]); if(!t || V.length) return false;
     try{
-      const s = JSON.parse(t), l = JSON.parse(await SNAP.hole('logos') || 'null');
+      const s = JSON.parse(t), l = JSON.parse(lt || 'null');
       if(l) for(const [p, x] of Object.entries(l.bilder)){ const [k, b] = x.u.split(','), a = Uint8Array.from(atob(b), c => c.charCodeAt(0)); LOGOBILD[p] = {url: URL.createObjectURL(new Blob([a], {type: k.slice(5).split(';')[0]})), kachel: x.kachel, u: x.u}; }
       LOGOZEIT = l ? l.ts : 0;
       D = {...s.d, auftraege: [], erinnerungen: [], erledigt: [], kinderbetreuung: []}; jobs = s.jobs; reminders = s.reminders; erledigt = s.erledigt; kiba = s.kiba; LAUF = s.lauf;
@@ -1098,7 +1101,8 @@ function render(){
   $('#dock').innerHTML = `<div id="punkte" aria-hidden="true"><i class="${SEITE === 1 ? 'on' : ''}"></i><i class="${SEITE === 2 ? 'on' : ''}"></i></div>` + [
     ['heute', ico('check'), 'Heute', du, ' du'], ['ordner', ico('raster'), 'Ordner', neuG, ''], ['scan', ico('scan'), 'Scannen', 0, '']
   ].map(([k, i, l, n, b]) => `<div class="app d-${k}${(k === 'heute' && SEITE === 1) || (k === 'ordner' && SEITE === 2) ? ' on' : ''}" data-dock="${k}"><div class="ic">${i}${n ? `<span class="badge${b}">${n > 99 ? '99+' : n}</span>` : ''}</div><div class="lbl">${l}</div></div>`).join('');
-  if(!render.intro && LAYOUT.items.length){ render.intro = true; const g = $('#grid'); [...g.children].forEach((el, i) => el.style.animationDelay = Math.min(i, 24) * 22 + 'ms'); g.classList.add('intro'); setTimeout(() => g.classList.remove('intro'), 1400); }
+  /* keine Startanimation mehr: die Symbole stehen sofort da (Wunsch 22.12.2026) */
+  if(!render.intro && LAYOUT.items.length) render.intro = true;
   const neu = V.reduce((s, v) => s + badgeOf(v), 0);
   const da = V.filter(sichtbar), eig = da.filter(v => !v.fremd), basis = eig.length ? eig : da;
   $('#hSub').innerHTML = `<span class="chip">${basis.filter(v => !v.ende).length} aktiv</span><span class="chip">${eur(kostenHeute(basis))} / Monat</span>${neu ? `<span class="chip neu"><i></i>${neu} neu</span>` : ''}<button class="stand" id="bReload" title="Neu laden" aria-label="${standText(D.stand)}, neu laden">${standText(D.stand)} <i class="dreh">↻</i></button>${MODE === 'vorschau' ? `<span class="chip">${BEISPIEL ? 'Testmodus' : 'Vorschau'}</span>` : ''}`;
@@ -1883,9 +1887,22 @@ document.addEventListener('visibilitychange', () => { if(document.visibilityStat
  if(document.visibilityState === 'visible' && V.length && Date.now() - (start.last || 0) > 5 * 60e3){ start.last = Date.now(); start(); } });
 const nachholen = () => { if(document.visibilityState === 'visible' && V.length && wartend()) speichern(); };
 document.addEventListener('visibilitychange', nachholen); addEventListener('online', nachholen); setInterval(nachholen, 60e3);
-/* Neue Fassung: sw.js wird bei jedem Start ohne Zwischenspeicher geprueft; uebernimmt ein neuer Service Worker, einmal neu laden */
-if('serviceWorker' in navigator && location.protocol === 'https:'){ const hatte = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {});
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if(hatte && !/[?#&](code|state|error)=/.test(location.href) && !sessionStorage.getItem('swNeu')){ sessionStorage.setItem('swNeu', '1'); location.reload(); } }); }
+/* Neue Fassung (22.12.2026): Die App startet sofort aus dem Speicher des Geraets; sw.js holt die neue Fassung im Hintergrund.
+   Kommt eine neue, wird sie geladen, sobald die App in den Hintergrund geht - nie mitten in der Bedienung,
+   nicht bei offenem Fenster, ungespeicherten Aenderungen oder waehrend der Anmeldung. */
+let NEUE_FASSUNG = false;
+const fassungLaden = () => {
+  if(!NEUE_FASSUNG || document.visibilityState !== 'hidden' || /[?#&](code|state|error)=/.test(location.href)) return;
+  if(wartend() || $('#sheet').classList.contains('on') || $('#login').classList.contains('on')) return;
+  NEUE_FASSUNG = false; location.reload();
+};
+document.addEventListener('visibilitychange', fassungLaden);
+if('serviceWorker' in navigator && location.protocol === 'https:'){ const hatte = !!navigator.serviceWorker.controller;
+  const melde = () => { NEUE_FASSUNG = true; fassungLaden(); };
+  navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.typ === 'neueFassung') melde(); });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if(hatte) melde(); });
+  /* erst nach dem Start pruefen, damit nichts den ersten Aufbau bremst */
+  setTimeout(() => navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {}), 1500); }
 start.last = Date.now(); start();
 </script>
 </body>
