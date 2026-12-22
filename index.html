@@ -59,9 +59,10 @@ a{ color:var(--blue); }
 /* Wie im Pultbuch: Die ganze Seite scrollt, nichts ist auf die sichtbare Hoehe festgelegt. So laeuft der Inhalt auf dem
    iPhone bis an den unteren Bildschirmrand. Das Dock schwebt darueber und liegt ausserhalb von #home (dessen transform wuerde es mitziehen). */
 html{ background:var(--bg1); }   /* falls iOS doch einen Rand zeigt: dieselbe Farbe wie oben im Verlauf */
-/* iOS legt oben eine unscharfe Glasflaeche ueber die Seite: Kopfzeile darunter beginnen lassen */
+/* Oberer Rand, Einheitsgroesse fuer jedes Handy (22.12.2026): Inhalt beginnt bei Statusleiste (safe-area-inset-top, misst iOS je Geraet)
+   + 34 pt. In diesem Streifen legt iOS bei Home-Bildschirm-Apps eine unscharfe Glasflaeche ueber die Seite. */
 .iosapp{ --glas:34px; }
-#home{ padding:calc(var(--sat) + var(--kopf, 2px)) 0 calc(var(--icon) + var(--sab) + 70px); }
+#home{ padding:calc(var(--sat) + var(--glas, 2px)) 0 calc(var(--icon) + var(--sab) + 70px); }
 .top{ display:grid; grid-template-columns:1fr auto; align-items:center; padding:4px 20px 12px; column-gap:10px; row-gap:6px; }
 .top h1{ margin:0; font-size:clamp(26px, 8vw, 32px); white-space:nowrap; font-weight:700; letter-spacing:-.6px; line-height:1.1; text-shadow:0 1px 6px rgba(0,0,0,.2); }
 .top .sub{ grid-column:1 / -1; display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:13px; }
@@ -1151,15 +1152,12 @@ function closeFolder(){ OPENF = null; document.body.classList.remove('fol-on'); 
    kleiner als der Bildschirm), braucht das Dock keinen zusätzlichen Abstand für die Home-Leiste. */
 function appHoehe(){
   const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches, st = document.documentElement.style;
-  document.documentElement.classList.toggle('iosapp', !!navigator.standalone);
+  document.documentElement.classList.toggle('iosapp', !!navigator.standalone || (sa && /iPhone|iPad/.test(navigator.userAgent)));
   const voll = innerHeight >= innerWidth ? screen.height : screen.width;
   /* Deckt die Seite die Statusleiste mit ab (oben > 0), zaehlt jede fehlende Hoehe; sonst gehen rund 60 Punkte fuer die Statusleiste ab */
   const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-top)';
   document.body.appendChild(p); const oben = p.offsetHeight; p.remove();
   if(sa && voll - innerHeight > (oben ? 20 : 80)) st.setProperty('--dockB', '8px'); else st.removeProperty('--dockB');
-  /* Kopf unter der Statusleiste dieses Handys beginnen lassen: iOS macht den Rand darunter unscharf, etwa ein Viertel ihrer Hoehe */
-  /* Handys ohne Notch (Statusleiste rund 20 Punkte): fester Abstand von 14 Punkten, damit Uhrzeit und Knoepfe nicht aneinanderstossen */
-  if(sa && oben) st.setProperty('--kopf', Math.round(oben < 30 ? 14 : Math.max(10, oben * .25)) + 'px'); else st.removeProperty('--kopf');
 }
 appHoehe(); addEventListener('resize', appHoehe); addEventListener('orientationchange', () => setTimeout(appHoehe, 300));
 /* "2026-12-11 09:57" ->"Stand heute, 09:57" / "gestern" / "10.12., 09:57" */
