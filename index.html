@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <!-- Statusleiste durchsichtig auf allen iPhones (22.12.2026): aeltere iPhones/iOS zeigten sonst oben einen festen Balken und die Seite begann darunter -->
@@ -49,6 +49,9 @@ body.sheet-on #lauf, body.fol-on #lauf{ overflow:hidden; }
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 [hidden]{ display:none !important; }
 html,body{ margin:0; height:100%; overflow:hidden; }
+/* Kein Zoomen in der App (Wunsch 23.12.2026): iOS beachtet das Meta nicht immer, darum auch hier und bei ZOOMSPERRE im Skript.
+   Eingabefelder nie unter 16px, sonst zoomt iOS beim Antippen. */
+*{ touch-action:pan-x pan-y; }
 /* iPhone-App: iOS macht die Seite um die Statusleiste zu kurz, wenn das Dokument nicht hoeher als der Bildschirm ist; die Leiste haengt dann zu hoch
    (gesehen 23.12.2026, 848 statt 896). Darum hier hoeher; gescrollt wird trotzdem nur #lauf, siehe seiteGerade und die Sperre bei touchmove. */
 html.iosapp{ height:calc(100% + var(--sat)); overflow:visible; } .iosapp body{ overflow:visible; }
@@ -84,11 +87,11 @@ html{ background:var(--bg1); }   /* falls iOS doch einen Rand zeigt: dieselbe Fa
 .sub .chip.neu i{ width:7px; height:7px; border-radius:50%; background:var(--red); box-shadow:0 0 0 2px rgba(255,59,48,.3); }
 .sub .stand{ opacity:.7; margin-left:2px; }
 .top .acts{ display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
-.top .acts .pillbtn{ padding:7px 11px; }
+.top .acts .pillbtn{ padding:0 14px; min-height:44px; border-radius:22px; }
 .pillbtn{ background:var(--glass); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); padding:7px 13px; border-radius:20px; font-size:14px; font-weight:600; }
 .pillbtn.on{ background:#fff; color:#000; }
 #grid{ padding:8px 14px 20px; display:grid; grid-template-columns:repeat(auto-fill, minmax(calc(var(--icon) + 22px), 1fr)); gap:18px 6px; align-content:start; }
-.app{ display:flex; flex-direction:column; align-items:center; gap:6px; position:relative; touch-action:manipulation; }
+.app{ display:flex; flex-direction:column; align-items:center; gap:6px; position:relative; }
 .ic{ width:var(--icon); height:var(--icon); border-radius:calc(var(--icon) * .225); background:#fff; position:relative; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 8px rgba(0,0,0,.25); }
 .ic img{ width:76%; height:76%; object-fit:contain; border-radius:6px; }
 .ic img.kachel{ width:100%; height:100%; border-radius:inherit; }
@@ -108,6 +111,8 @@ html{ background:var(--bg1); }   /* falls iOS doch einen Rand zeigt: dieselbe Fa
 .edit .app:nth-child(2n) .ic{ animation-delay:-.14s; }
 .edit .app{ touch-action:none; }
 .app.drag-src{ opacity:.25; }
+.fdel::after{ content:""; position:absolute; inset:-14px 0 0 -14px; }   /* groessere Tippflaeche, nur nach aussen: im Symbol wuerde sie beim Verschieben versehentlich loeschen */
+#scOd{ display:inline-block; padding:14px 8px; }
 .fdel{ position:absolute; top:-7px; left:-7px; width:24px; height:24px; border-radius:12px; background:#8e8e93; color:#fff; font-size:20px; font-weight:700; line-height:22px; text-align:center; box-shadow:0 1px 3px rgba(0,0,0,.35); z-index:3; animation:none; }
 .app.drop-into .ic{ outline:3px solid #fff; outline-offset:3px; }
 .app.drop-before::before{ content:""; position:absolute; left:-5px; top:6px; width:3px; height:var(--icon); background:#fff; border-radius:2px; }
@@ -155,10 +160,10 @@ html{ background:var(--bg1); }   /* falls iOS doch einen Rand zeigt: dieselbe Fa
 @keyframes swap{ from{ opacity:0; transform:translateX(14px) } to{ opacity:1; transform:none } }
 .shead{ display:flex; align-items:center; gap:12px; padding:18px 16px 10px; border-bottom:1px solid var(--line); }
 .shead .ic{ --icon:48px; flex:0 0 auto; box-shadow:none; border:1px solid var(--line); }
-.shead h2{ margin:0; font-size:19px; line-height:1.2; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; hyphens:auto; }
-.shead .k .tag{ white-space:nowrap; margin:2px 0 0; }
+.shead h2{ margin:0; font-size:19px; line-height:1.2; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; -webkit-hyphens:auto; hyphens:auto; }
+.shead .k .tag{ white-space:normal; margin:2px 0 0; }
 .shead > div:not(.ic){ min-width:0; }
-.shead .k{ font-size:13px; color:var(--muted); }
+.shead .k{ font-size:13px; overflow-wrap:anywhere; color:var(--muted); }
 .shead .zur{ flex:0 0 auto; width:44px; height:44px; margin:0 -6px 0 -8px; border-radius:50%; background:var(--line); color:var(--blue); display:grid; place-items:center; }
 .shead .zur .i{ width:22px; height:22px; stroke-width:2.6; margin-left:-2px; }
 .shead .x{ margin-left:auto; font-size:16px; color:var(--blue); font-weight:600; padding:0 8px; min-height:44px; }
@@ -166,18 +171,18 @@ html{ background:var(--bg1); }   /* falls iOS doch einen Rand zeigt: dieselbe Fa
 .sec{ margin-top:18px; }
 .sec h3{ font-size:13px; font-weight:600; color:var(--muted); text-transform:uppercase; letter-spacing:.3px; margin:0 0 6px 4px; }
 .card{ background:var(--card); border-radius:12px; overflow:hidden; }
-.row{ padding:11px 14px; border-bottom:1px solid var(--line); font-size:15px; line-height:1.4; }
+.row{ overflow-wrap:anywhere; padding:11px 14px; border-bottom:1px solid var(--line); font-size:15px; line-height:1.4; }
 .row:last-child{ border-bottom:0; }
 .row .m{ font-size:13px; color:var(--muted); }
 .kv{ display:flex; gap:12px; justify-content:space-between; }
 .kv span:first-child{ color:var(--muted); flex:0 0 auto; }
-.kv span:last-child{ text-align:right; }
+.kv span:last-child{ text-align:right; min-width:0; }
 .neu{ display:inline-block; background:var(--red); color:#fff; font-size:11px; font-weight:700; border-radius:6px; padding:1px 6px; margin-right:6px; }
 .tag{ display:inline-block; font-size:13px; font-weight:600; border-radius:8px; padding:2px 8px; margin:2px 4px 2px 0; }
 .t-du{ background:#fff1dc; color:#a35b00; } .t-ok{ background:#e4f7e8; color:#1f7a35; } .t-cl{ background:#efe5f7; color:#7b3aa0; } .t-bad{ background:#ffe3e1; color:#c4261d; } .t-warn{ background:#fff3d6; color:#8a6200; }
 @media (prefers-color-scheme: dark){ .t-du{ background:#4a3214; color:#ffc46b } .t-ok{ background:#173a20; color:#7fe39a } .t-cl{ background:#3a2547; color:#d9a8f5 } .t-bad{ background:#4a1a18; color:#ff8d85 } .t-warn{ background:#43360f; color:#ffd56b } }
 .akt{ display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
-.akt a, .akt button{ background:var(--blue); color:#fff; text-decoration:none; font-size:15px; font-weight:600; min-height:44px; padding:6px 14px; border-radius:12px; }
+.akt a, .akt button{ background:var(--blue); color:#fff; text-decoration:none; font-size:15px; font-weight:600; min-height:44px; padding:6px 14px; border-radius:12px; box-sizing:border-box; max-width:100%; flex-wrap:wrap; overflow-wrap:anywhere; text-align:left; }
 .akt .sec2{ background:var(--line); color:var(--text); }
 .row.weg .rt, .row.weg .tag{ text-decoration:line-through; opacity:.5; }
 .hinweis{ font-size:14px; color:var(--muted); margin-top:6px; }
@@ -187,10 +192,10 @@ html{ background:var(--bg1); }   /* falls iOS doch einen Rand zeigt: dieselbe Fa
 [data-cmp]{ cursor:pointer; }
 textarea, input.txt, select.txt{ width:100%; font:inherit; font-size:16px; border:1px solid var(--line); border-radius:10px; padding:10px; background:var(--card); color:var(--text); }
 textarea{ min-height:80px; resize:vertical; }
-.kin{ width:120px; font:inherit; font-size:16px; text-align:right; border:1px solid var(--line); border-radius:8px; padding:6px 8px; background:transparent; color:var(--text); }
+.kin{ width:120px; min-height:44px; box-sizing:border-box; font:inherit; font-size:16px; text-align:right; border:1px solid var(--line); border-radius:8px; padding:6px 8px; background:transparent; color:var(--text); }
 .row.kv:has(.kin){ align-items:center; }
-.btn{ background:var(--blue); color:#fff; font-weight:600; padding:10px 16px; border-radius:10px; margin-top:8px; }
-.files a{ display:block; padding:13px 14px; border-bottom:1px solid var(--line); text-decoration:none; color:var(--text); font-size:14px; word-break:break-word; }
+.btn{ background:var(--blue); color:#fff; font-weight:600; padding:10px 16px; border-radius:10px; margin-top:8px; min-height:44px; box-sizing:border-box; }
+.files a{ display:block; padding:14px; border-bottom:1px solid var(--line); text-decoration:none; color:var(--text); font-size:14px; word-break:break-word; }
 .files a:last-child{ border-bottom:0; }
 .files a .m{ color:var(--muted); font-size:13px; }
 .search{ margin:6px 0 4px; }
@@ -208,7 +213,7 @@ textarea{ min-height:80px; resize:vertical; }
 .spleiste select[hidden]{ display:none; }
 #spVn{ flex:1; min-width:0; padding-left:4px; color:#98989f; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #spVn:empty{ display:none; }
 #spRes .datei{ font-weight:500; overflow-wrap:anywhere; }
-.spleiste select{ min-width:0; max-width:75%; font:inherit; font-size:16px; color:#fff; background:#2f2f32; border:0; border-radius:20px; padding:9px 12px; text-overflow:ellipsis; }
+.spleiste select{ min-width:0; max-width:75%; font:inherit; font-size:16px; color:#fff; background:#2f2f32; border:0; border-radius:20px; padding:9px 12px; min-height:44px; text-overflow:ellipsis; }
 #spSend{ flex:0 0 auto; width:44px; height:44px; border-radius:50%; background:#d9532f; color:#fff; display:grid; place-items:center; transition:opacity .2s, transform .25s var(--spring); }
 #spSend .i{ width:24px; height:24px; stroke-width:2.4; } #spSend:active{ transform:scale(.9); } #spSend:disabled, #spSend.leer{ opacity:.4; }
 #spRes{ overflow-y:auto; overscroll-behavior:contain; flex:1; min-height:0; margin-top:4px; padding-bottom:calc(var(--sab) + 45vh); color:var(--text); -webkit-overflow-scrolling:touch; }
@@ -231,6 +236,8 @@ body.spot-on #lauf{ overflow:hidden; }
 .sum{ font-size:14px; margin:8px 4px 0; }
 .recht{ font-size:13px; color:var(--muted); margin:8px 4px 0; }
 .scmini{ flex:0 0 auto; margin-left:auto; white-space:nowrap; display:inline-flex; align-items:center; gap:5px; background:var(--blue); color:#fff; font-size:15px; font-weight:600; padding:0 14px; min-height:44px; border-radius:22px; }
+@media (max-width:392px){ .shead{ gap:9px; } .shead h2{ font-size:18px; } .scmini{ padding:0 11px; } }
+@media (max-width:350px){ .shead .ic{ --icon:40px; } .scmini{ font-size:0; gap:0; width:44px; padding:0; justify-content:center; } .scmini svg{ width:20px; height:20px; } }   /* kleinstes iPhone: nur das Kamera-Symbol */
 .scbtns{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0 12px; }
 .scbig{ display:flex; flex-direction:column; align-items:center; gap:8px; background:var(--card); border-radius:16px; padding:18px 8px 14px; cursor:pointer; }
 .scbig span.rund{ width:58px; height:58px; border-radius:14px; display:flex; align-items:center; justify-content:center; color:#fff; background:#2f7fe6; }
@@ -245,7 +252,7 @@ body.spot-on #lauf{ overflow:hidden; }
 .scpg img{ width:100%; height:100%; object-fit:cover; display:block; }
 .scpg span{ position:absolute; left:6px; bottom:6px; background:rgba(0,0,0,.6); color:#fff; font-size:12px; font-weight:600; border-radius:8px; padding:1px 7px; max-width:85%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .scpg.pdf{ display:flex; align-items:center; justify-content:center; color:var(--muted); }
-.scx{ position:absolute; top:4px; right:4px; width:28px; height:28px; border-radius:50%; background:rgba(0,0,0,.6); color:#fff; font-size:13px; }
+.scx{ position:absolute; top:4px; right:4px; width:28px; height:28px; border-radius:50%; background:rgba(0,0,0,.6); color:#fff; font-size:13px; } .scx::after{ content:""; position:absolute; inset:-8px; }
 .schint{ text-align:center; color:var(--muted); font-size:14px; margin:8px 0 12px; }
 .btn:disabled{ opacity:.45; } #scSend:disabled{ opacity:1; background:var(--line); color:var(--text); }
 .mehr{ margin-top:6px; font-size:13px; color:var(--muted); }
@@ -1212,6 +1219,9 @@ function appHoehe(){
 }
 /* Nach der Tastatur laesst iOS das Dokument manchmal verschoben stehen: zuruecksetzen, sonst haengt die Leiste zu hoch */
 const seiteGerade = () => { if((scrollY || scrollX) && !tippt()) scrollTo(0, 0); };
+/* ZOOMSPERRE: zwei Finger und Doppeltippen vergroessern die App nicht */
+for(const n of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(n, e => e.preventDefault(), {passive: false});
+document.addEventListener('touchmove', e => { if(e.touches.length > 1 && e.cancelable) e.preventDefault(); }, {passive: false});
 /* Wischen ausserhalb eines scrollbaren Bereichs (Leiste, kurze Seiten, Fensterkopf) darf das Dokument nicht verschieben */
 let SPERR = null;
 document.addEventListener('touchstart', e => { let el = e.target, frei = !document.documentElement.classList.contains('iosapp') || e.touches.length > 1 || (el.closest && el.closest('input,textarea,select'));
