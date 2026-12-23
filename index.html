@@ -74,11 +74,12 @@ html{ background:var(--bg1); }   /* falls iOS doch einen Rand zeigt: dieselbe Fa
    + 34 pt. In diesem Streifen legt iOS bei Home-Bildschirm-Apps eine unscharfe Glasflaeche ueber die Seite. */
 .iosapp{ --glas:34px; }
 #home{ padding:calc(var(--sat) + var(--glas, 2px)) 0 calc(var(--icon) + var(--sab) + 70px); }
-.top{ display:grid; grid-template-columns:1fr auto; align-items:center; padding:4px 20px 12px; column-gap:10px; row-gap:6px; }
-.top h1{ margin:0; font-size:clamp(26px, 8vw, 32px); white-space:nowrap; font-weight:700; letter-spacing:-.6px; line-height:1.1; text-shadow:0 1px 6px rgba(0,0,0,.2); }
-.sub{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:14px; padding:0 20px 8px; }
-.lupe{ width:44px; height:44px; border-radius:50%; background:var(--glass2); display:grid; place-items:center; } .lupe .i{ width:22px; height:22px; }
-.edit .top h1, .edit .lupe{ display:none; } .edit .top .acts{ grid-column:1 / -1; min-height:44px; align-items:center; }
+/* Keine Seitentitel (Wunsch 23.12.2026: dafuer ist die Leiste unten da). Lupe schwebt oben rechts ueber der Seite */
+.top{ position:relative; z-index:2; height:0; display:flex; justify-content:flex-end; align-items:flex-start; padding:0 20px; }
+#s2, #s3{ padding-top:56px; box-sizing:border-box; } #s2.ruht, #s3.ruht{ padding-top:0; }
+.sub{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:14px; min-height:44px; padding:0 74px 8px 20px; }
+.lupe{ flex:none; width:44px; height:44px; border-radius:50%; background:var(--glass2); display:grid; place-items:center; } .lupe .i{ width:22px; height:22px; }
+.edit .lupe{ display:none; } .edit .top .acts{ min-height:44px; align-items:center; }
 .sub .chip{ background:var(--glass); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); padding:3px 10px; border-radius:12px; font-weight:600; display:inline-flex; align-items:center; gap:5px; }
 .sub .chip.neu i{ width:7px; height:7px; border-radius:50%; background:var(--red); box-shadow:0 0 0 2px rgba(255,59,48,.3); }
 .sub .stand{ opacity:.7; margin-left:2px; }
@@ -342,7 +343,6 @@ body.p2 #seiten{ transform:translateX(calc(-100% / 3)); } body.p3 #seiten{ trans
 <body>
 <div id="lauf"><div id="home">
   <div class="top">
-    <h1 id="hTitel">Heute</h1>
     <button class="lupe" id="bSuche" aria-label="Suchen oder Claude fragen"></button>
     <div class="acts">
       <span id="editbar" style="gap:8px"><button class="pillbtn" id="bNewFolder">＋ Ordner</button><button class="pillbtn" id="bLogout" hidden>Abmelden</button></span>
@@ -1070,9 +1070,9 @@ function widgetsHtml(){
 }
 /* --- Seitenwechsel: Seite 1 (Heute) und Seite 2 (Ordner). Die nicht sichtbare Seite hat keine Hoehe, damit die Seite nicht ins Leere scrollt. --- */
 let SEITE = 1;
-const SEITEN = ['heute', 'ordner', 'widgets'], TITEL = ['Heute', 'Ordner', 'Widgets'];   /* Seite 1, 2, 3 */
+const SEITEN = ['heute', 'ordner', 'widgets'];   /* Seite 1, 2, 3 */
 function seite(n){
-  SEITE = n; $('#hTitel').textContent = TITEL[n - 1]; [1, 2, 3].forEach(i => $('#s' + i).classList.remove('ruht'));
+  SEITE = n; [1, 2, 3].forEach(i => $('#s' + i).classList.remove('ruht'));
   const s = $('#seiten'); s.classList.remove('zieh'); s.style.transform = '';
   document.body.classList.toggle('p2', n === 2); document.body.classList.toggle('p3', n === 3);
   $('#lauf').scrollTop = 0;
