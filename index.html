@@ -49,6 +49,12 @@ body.sheet-on #lauf, body.fol-on #lauf{ overflow:hidden; }
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 [hidden]{ display:none !important; }
 html,body{ margin:0; height:100%; overflow:hidden; }
+/* iPhone-App: iOS macht die Seite um die Statusleiste zu kurz, wenn das Dokument nicht hoeher als der Bildschirm ist; die Leiste haengt dann zu hoch
+   (gesehen 23.12.2026, 848 statt 896). Darum hier hoeher; gescrollt wird trotzdem nur #lauf, siehe seiteGerade und die Sperre bei touchmove. */
+html.iosapp{ height:calc(100% + var(--sat)); overflow:visible; } .iosapp body{ overflow:visible; }
+/* Falls iOS trotzdem kuerzt (Klasse kurz): Rest unter der Leiste in ihrer Farbe */
+.iosapp #dock{ touch-action:none; }
+html.kurz{ background:rgb(26,35,52); } .kurz #dock{ background:rgb(26,35,52); padding:20px 6px 0; }
 body{ font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif; color:#fff;
   -webkit-user-select:none; user-select:none; }
 /* Hintergrund als feste Schicht hinter allem: beim Ziehen nach unten (Gummiband) bleibt der Verlauf stehen, es entsteht keine Kante oben */
@@ -58,7 +64,7 @@ button{ font:inherit; color:inherit; border:0; background:none; cursor:pointer; 
 a{ color:var(--blue); }
 /* Wie in der Zentrale (23.12.2026): Die Seite selbst steht still, nur #lauf scrollt. Scrollt das Dokument, verschiebt iOS feste
    Elemente zeitweise mit (Leiste hing 68 pt zu hoch). Die Leiste liegt ausserhalb von #home (dessen transform wuerde sie mitziehen). */
-#lauf{ position:fixed; inset:0; overflow-x:hidden; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+#lauf{ position:fixed; inset:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
 /* Unschaerfe hinter der Uhr, sobald gescrollt ist (iOS legt sie nur bei scrollendem Dokument selbst an) */
 #oben{ position:fixed; z-index:9; top:0; left:0; right:0; height:calc(var(--sat) + 14px); pointer-events:none; opacity:0; transition:opacity .2s; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); background:rgba(43,45,74,.35);
   -webkit-mask-image:linear-gradient(#000 65%, transparent); mask-image:linear-gradient(#000 65%, transparent); }
@@ -109,7 +115,7 @@ html{ background:var(--bg1); }   /* falls iOS doch einen Rand zeigt: dieselbe Fa
 /* Dock */
 #dock:empty{ display:none; }
 /* Leiste unten (22.12.2026, wie in der Zentrale): ganze Breite, vier Reiter, schlichte Liniensymbole */
-#dock{ position:fixed; z-index:10; left:0; right:0; bottom:0; padding:11px 6px max(calc(var(--sab) - 10px), 8px); box-shadow:0 120px 0 rgb(22,26,36); background:rgba(22,26,36,.82); backdrop-filter:blur(30px) saturate(1.4); -webkit-backdrop-filter:blur(30px) saturate(1.4); border-top:1px solid rgba(255,255,255,.08); display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); }
+#dock{ position:fixed; z-index:10; left:0; right:0; bottom:0; padding:max(calc(var(--sab) / 2), 9px) 6px; box-shadow:0 120px 0 rgb(22,26,36); background:rgba(22,26,36,.82); backdrop-filter:blur(30px) saturate(1.4); -webkit-backdrop-filter:blur(30px) saturate(1.4); border-top:1px solid rgba(255,255,255,.08); display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); }
 #dock .tab{ display:flex; flex-direction:column; align-items:center; gap:3px; color:rgba(255,255,255,.62); font-size:12px; font-weight:500; padding:2px 0; -webkit-tap-highlight-color:transparent; }
 #dock .tab .ti{ position:relative; width:28px; height:28px; display:flex; align-items:center; justify-content:center; }
 #dock .tab .i{ width:27px; height:27px; stroke-width:1.9; }
@@ -1195,22 +1201,26 @@ function openFolder(id){
 function closeFolder(){ OPENF = null; document.body.classList.remove('fol-on'); $('#fol').classList.remove('on'); }
 
 /* --- Sheet (Detailseite und Listen) --- */
-/* Home-Bildschirm-App auf dem iPhone: reserviert iOS unten schon einen Streifen (sichtbare Höhe deutlich
-   kleiner als der Bildschirm), braucht das Dock keinen zusätzlichen Abstand für die Home-Leiste. */
+/* Klasse iosapp = App vom Home-Bildschirm; Klasse kurz = iOS gibt der Seite nicht die volle Bildschirmhoehe */
+const tippt = () => /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
 function appHoehe(){
-  const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches, st = document.documentElement.style;
+  const sa = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
   document.documentElement.classList.toggle('iosapp', !!navigator.standalone || (sa && /iPhone|iPad/.test(navigator.userAgent)));
-  const voll = innerHeight >= innerWidth ? screen.height : screen.width;
-  /* Deckt die Seite die Statusleiste mit ab (oben > 0), zaehlt jede fehlende Hoehe; sonst gehen rund 60 Punkte fuer die Statusleiste ab */
-  const p = document.createElement('div'); p.style.cssText = 'position:fixed;visibility:hidden;height:env(safe-area-inset-top)';
-  document.body.appendChild(p); const oben = p.offsetHeight; p.remove();
-  if(sa && voll - innerHeight > (oben ? 20 : 80)) st.setProperty('--dockB', '8px'); else st.removeProperty('--dockB');
+  /* nur im Hochformat und ohne Tastatur messen */
+  const da = document.documentElement.classList;
+  if(innerWidth > innerHeight){ da.remove('kurz'); return; } if(tippt()) return; da.toggle('kurz', da.contains('iosapp') && !!navigator.standalone && screen.height - $('#lauf').offsetHeight > 20);
 }
 /* Nach der Tastatur laesst iOS das Dokument manchmal verschoben stehen: zuruecksetzen, sonst haengt die Leiste zu hoch */
-const seiteGerade = () => { const a = document.activeElement; if((scrollY || scrollX) && !(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) scrollTo(0, 0); };
+const seiteGerade = () => { if((scrollY || scrollX) && !tippt()) scrollTo(0, 0); };
+/* Wischen ausserhalb eines scrollbaren Bereichs (Leiste, kurze Seiten, Fensterkopf) darf das Dokument nicht verschieben */
+let SPERR = null;
+document.addEventListener('touchstart', e => { let el = e.target, frei = !document.documentElement.classList.contains('iosapp') || e.touches.length > 1 || (el.closest && el.closest('input,textarea,select'));
+  for(; !frei && el && el !== document.body; el = el.parentElement){ if(el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) frei = true; }
+  SPERR = frei ? null : {x: e.touches[0].clientX, y: e.touches[0].clientY}; }, {passive: true});
+document.addEventListener('touchmove', e => { if(!SPERR || !e.cancelable) return; const dx = Math.abs(e.touches[0].clientX - SPERR.x), dy = Math.abs(e.touches[0].clientY - SPERR.y); if(dy && dy >= dx) e.preventDefault();   /* schon bei der ersten Bewegung, spaeter laesst iOS sich nicht mehr stoppen */ }, {passive: false});
 addEventListener('focusout', () => setTimeout(seiteGerade, 120)); addEventListener('scroll', () => setTimeout(seiteGerade, 200)); if(window.visualViewport) visualViewport.addEventListener('resize', () => setTimeout(seiteGerade, 120));
 $('#lauf').addEventListener('scroll', () => document.body.classList.toggle('unten', $('#lauf').scrollTop > 6), {passive: true});
-appHoehe(); addEventListener('resize', appHoehe); addEventListener('orientationchange', () => setTimeout(appHoehe, 300));
+appHoehe(); [300, 1500].forEach(ms => setTimeout(appHoehe, ms)); addEventListener("pageshow", appHoehe); document.addEventListener("visibilitychange", () => setTimeout(appHoehe, 300)); addEventListener("resize", appHoehe); addEventListener('orientationchange', () => setTimeout(appHoehe, 300));
 /* "2026-12-11 09:57" ->"Stand heute, 09:57" / "gestern" / "10.12., 09:57" */
 function standText(s){
   const m = String(s || '').match(/(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}:\d{2}))?/); if(!m) return s ? 'Stand ' + esc(s) : '';
