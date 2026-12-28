@@ -822,9 +822,32 @@ const ICO = {
   x: '<path d="M7 7l10 10M17 7 7 17"/>',
   raster: '<rect x="4" y="4" width="7" height="7" rx="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.8"/>',
   chart: '<path d="M4 20h16"/><rect x="5.5" y="11" width="3.4" height="6.5" rx="1"/><rect x="10.3" y="6" width="3.4" height="11.5" rx="1"/><rect x="15.1" y="9" width="3.4" height="8.5" rx="1"/>',
-  scan: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/>'
+  scan: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.6" fill="currentColor"/>',
+  cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'
 };
 const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
+/* Kalender-Knopf (Wunsch 29.12.2026): Termin direkt aus Datum und Text erzeugen; iPhone fragt "Zum Kalender hinzufuegen".
+   Ganztaegig am Tag der Aufgabe, Erinnerung am Vortag um 9 Uhr. Auch vorbereitete .ics-Dateien gehen so direkt in den Kalender. */
+function kalIcs(titel, d, text){
+  const z = n => String(n).padStart(2, '0'), tag = x => x.getFullYear() + z(x.getMonth() + 1) + z(x.getDate()), n2 = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), jetzt = new Date();
+  const q = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  const stamp = jetzt.getUTCFullYear() + z(jetzt.getUTCMonth() + 1) + z(jetzt.getUTCDate()) + 'T' + z(jetzt.getUTCHours()) + z(jetzt.getUTCMinutes()) + z(jetzt.getUTCSeconds()) + 'Z';
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Vertraege-App//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
+    'UID:' + tag(d) + '-' + Date.now() + '@vertraege-app', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + tag(d), 'DTEND;VALUE=DATE:' + tag(n2),
+    'SUMMARY:' + q(titel), text ? 'DESCRIPTION:' + q(text) : '', 'TRANSP:TRANSPARENT',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + q(titel), 'TRIGGER:-PT15H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
+}
+function kalOeffnen(ics, name){
+  const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if(ios){ const u = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics); const w = window.open(u, '_blank'); if(!w) location.href = u; return; }
+  const u = URL.createObjectURL(new Blob([ics], {type: 'text/calendar;charset=utf-8'})), a = document.createElement('a');
+  a.href = u; a.download = String(name || 'Termin').replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 60) + '.ics'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+}
+async function kalDatei(p){
+  try{ const t = MODE === 'vorschau' ? await (await fetch('../' + encPath(p))).text() : await SRC.text(p);
+    if(!t || !/BEGIN:VCALENDAR/.test(t)) throw 0; kalOeffnen(t, p.split('/').pop().replace(/\.ics$/i, '')); }catch(e){ toast('Kalenderdatei nicht gefunden'); }
+}
+let KAL = null;
 /* Vertraege ohne Firmenlogo: Linienzeichnung auf farbiger Kachel, je Bereich eine Farbe (Wunsch 23.12.2026, Stil B) */
 const KAT_ICON = [
   ['Miet', '#d94a73', '<path d="M4 11.5 12 4.5l8 7"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5V14h4v5.5"/>'],
@@ -1115,7 +1138,10 @@ function openAufgabe(k){
   const mf = (art === 'j' || art === 'r') && fertig && !(art === 'r' && x.done) ? frageZu(x) : null, anf = anfragenZu(k);
   if(mf) extra = `<div class="row"><b>Mail vom ${esc(mf.am)} gefunden:</b> „${esc(mf.betreff)}“<div class="m">${mf.genau ? 'Die vorbereitete Mail ist raus. Ist die Aufgabe damit erledigt?' : 'Sie ging an diese Adresse, hat aber einen anderen Betreff. Ist die Aufgabe damit erledigt?'}</div><div class="akt"><button data-mailja="${esc(k)}">Ja, erledigt</button><button class="sec2" data-mailnein="${esc(k)}">Nein, noch offen</button></div></div>` + extra;
   const kLink = art === 'v' && /^https:\/\/[^\s"'<>]+$/i.test(String(v.kuendigungsLink || '').trim()) ? String(v.kuendigungsLink).trim() : '', zu = art === 'r' && x.auftrag ? jobs.find(j => String(j.id) === String(x.auftrag)) : null;
-  const akt = (art === 'j' || art === 'r' ? aktionenHtml(x) : '') + (kLink ? `<div class="akt"><a href="${esc(kLink)}" target="_blank" rel="noopener noreferrer">Kündigungsbutton ↗</a></div>` : '') + (art === 'r' && v && v.id === KIBA_ID ? '<div class="akt"><button data-kiba>Quartal abrechnen öffnen</button></div>' : '') + (zu ? `<div class="akt"><button class="sec2" data-aufg="j:${esc(zu.id)}">Dazu vorbereitet: ${esc(duAufgabe(zu) || zu.titel)}</button></div>` : '');
+  if(art === 'j' && !d){ const dj = parseDate(duAufgabe(x)); if(dj && dj >= today) d = dj; }
+  const hatIcs = (art === 'j' || art === 'r') && (x.aktionen || []).some(a => a.typ === 'datei' && /\.ics$/i.test(a.pfad || ''));
+  KAL = d && !hatIcs ? {titel: (v ? kurzName(v) + ': ' : '') + titel, d, text: [...schritte.map((s, i) => (i + 1) + '. ' + rein(s)), warum].filter(Boolean).join('\n')} : null;
+  const akt = (KAL ? `<div class="akt"><button data-kal>${ico('cal')} In den Kalender</button></div>` : '') + (art === 'j' || art === 'r' ? aktionenHtml(x) : '') + (kLink ? `<div class="akt"><a href="${esc(kLink)}" target="_blank" rel="noopener noreferrer">Kündigungsbutton ↗</a></div>` : '') + (art === 'r' && v && v.id === KIBA_ID ? '<div class="akt"><button data-kiba>Quartal abrechnen öffnen</button></div>' : '') + (zu ? `<div class="akt"><button class="sec2" data-aufg="j:${esc(zu.id)}">Dazu vorbereitet: ${esc(duAufgabe(zu) || zu.titel)}</button></div>` : '');
   openSheet(`<div><h2>Aufgabe</h2><div class="k">${v ? esc(kurzName(v)) : 'ohne Vertrag'}</div></div>`,
     `<div class="sec"><h3>Das ist zu tun</h3><div class="card"><div class="row auf">${d ? terminTag(d) : ''}<b class="at">${esc(titel)}</b>${schritte.length ? `<ol>${schritte.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}</div>${extra}${akt ? `<div class="row">${akt}</div>` : ''}${fertig ? `<div class="row"><div class="akt">${fertig}</div></div>` : ''}</div></div>` +
     (anf.length ? `<div class="sec"><h3>Deine Anfragen dazu</h3><div class="card">${anf.map(j => `<div class="row"><b>${esc(String(j.text || j.titel).split('\n')[0])}</b><div>${j.done ? `<span class="tag t-ok">erledigt ${esc(j.erledigtAm || '')}</span>` : j.rueckfrage && !j.antwort ? '<span class="tag t-du">Rückfrage</span>' : `<span class="tag t-cl">${esc(laufText(j))}</span>`}</div>${j.ergebnis ? `<div style="margin-top:4px">${esc(j.ergebnis)}</div>` : ''}${!j.done && j.rueckfrage ? `<div style="margin-top:6px"><b>Rückfrage:</b> ${esc(j.rueckfrage)}</div>${j.antwort ? `<div class="m">Deine Antwort: ${esc(j.antwort)}</div>` : `<textarea data-antw="${esc(j.id)}" placeholder="Antwort an Claude"></textarea><button class="btn" data-antwbtn="${esc(j.id)}">Antwort senden</button>`}` : ''}${aktionenHtml(j)}</div>`).join('')}</div></div>` : '') +
@@ -1298,6 +1324,7 @@ function aktionenHtml(j){
       const fremd = hosts.filter(h => !bekannterHost(h));
       return `<a${x.gesendetAm ? ' class="sec2"' : ''} href="mailto:${encodeURIComponent(x.an || '').replace(/%40/g,'@')}?${q.join('&')}"${fremd.length ? ` data-fremd="${esc(fremd.join(', '))}"` : ''}>${ico('mail')} ${x.gesendetAm ? `✓ Gesendet ${esc(String(x.gesendetAm).slice(0, 10))}: ` : ''}${esc(x.titel || 'Mail')}${fremd.length ? fremdMarke(fremd.join(', ')) : ''}</a>`;
     }
+    if(x.typ === 'datei' && x.pfad && /\.ics$/i.test(x.pfad)) return `<button data-kaldatei="${esc(x.pfad)}">${ico('cal')} ${esc(x.titel || 'In den Kalender')}</button>`;
     if(x.typ === 'datei' && x.pfad) return `<button class="sec2" data-open="${esc(x.pfad)}">${ico('doc')} ${esc(x.titel || 'Datei')}</button>`;
     if(x.typ === 'tel' && x.nr) return `<a href="tel:${esc(String(x.nr).replace(/[^\d+]/g, ''))}">${ico('phone')} ${esc(x.titel || x.nr)}</a>`;
     if((x.typ === 'portal' || x.typ === 'link') && safeUrl(x.url)){
@@ -1903,7 +1930,9 @@ $('#spSend').onclick = () => {
 /* Klicks im Sheet */
 
 $('#sBody').addEventListener('click', e => {
-  const fv = e.target.closest('[data-fixv]'); if(fv){ merken(); openFixEdit(fv.dataset.fixv); return; }
+  if(e.target.closest('[data-kal]')){ if(KAL) kalOeffnen(kalIcs(KAL.titel, KAL.d, KAL.text), KAL.titel); return; }
+  const kd = e.target.closest('[data-kaldatei]'); if(kd){ kalDatei(kd.dataset.kaldatei); return; }
+  const fv =e.target.closest('[data-fixv]'); if(fv){ merken(); openFixEdit(fv.dataset.fixv); return; }
   if(e.target.closest('[data-fixneu]')){ merken(); openFixEdit(''); return; }
   const fb = e.target.closest('[data-fixback]'); if(fb){ fixZurueck(fb.dataset.fixback); return; }
   const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); const vi = vglIndex(o.dataset.open); if(vi >= 0){ const id = SHEETV; merken(); openVergleich(vi, id); SHEETV = id; return; } SRC.open(o.dataset.open); return; }

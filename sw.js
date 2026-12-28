@@ -1,7 +1,7 @@
 /* Service Worker: speichert nur die App selbst (keine Vertragsdaten) fuer sofortigen Start und ohne Netz.
    Alles kommt zuerst aus dem Speicher auf dem Geraet (Start in Millisekunden), im Hintergrund wird die neue Fassung geholt.
    Ist die Seite neu, bekommt die App eine Nachricht und laedt sie beim naechsten Wechsel in den Hintergrund (Wunsch 22.12.2026). */
-const NAME = 'vertraege-app-', CACHE = NAME + 'v6';
+const NAME = 'vertraege-app-', CACHE = NAME + 'v7';
 const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache: 'reload'})))).then(() => self.skipWaiting())); });
 /* nur eigene alte Fassungen loeschen: unter derselben Adresse koennen weitere Apps liegen. Kein Neuladen offener Fenster mehr. */
