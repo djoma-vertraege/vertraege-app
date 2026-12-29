@@ -295,7 +295,7 @@ body.p2 #seiten{ transform:translateX(calc(-100% / 3)); } body.p3 #seiten{ trans
 .ze .z1{ display:block; font-size:16px; font-weight:600; line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .ze .z2{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; font-size:14px; opacity:.9; line-height:1.3; margin-top:1px; }
 .ze .zw{ flex:none; text-align:right; font-size:13px; line-height:1.35; opacity:.95; white-space:nowrap; } .ze .zw b{ display:block; font-size:14px; }
-.zmehr{ display:flex; gap:8px; margin-top:14px; } .zmehr button{ flex:1; min-height:44px; padding:0 8px; border-radius:14px; background:var(--glass); font-size:14px; font-weight:600; }
+.zmehr{ display:flex; gap:8px; margin-top:14px; } .zmehr.mith{ margin:0 0 14px; } .zmehr button{ flex:1; min-height:44px; padding:0 8px; border-radius:14px; background:var(--glass); font-size:14px; font-weight:600; }
 .zleer{ margin-top:8px; padding:16px; border-radius:16px; background:var(--glass); font-size:15px; text-align:center; }
 .edit #namen, .edit #zeit, .edit #balken, .edit #widgets{ display:none; } #namen:empty, #widgets:empty{ display:none; }
 /* Auswertungen auf Seite 2 */
@@ -462,6 +462,7 @@ const AUTH = {
      (Red-Team 09.12.2026, Befund 9). In OneDrive bleibt alles erhalten. */
   async logout(){
     if(wartend() && !(await speichern()) && !confirm('Es gibt Änderungen, die noch nicht in OneDrive gespeichert sind. Trotzdem abmelden? Sie gehen dann verloren.')) return;
+    try{ const s = await mitAbo(); if(s){ await mitEintrag(s, false); await s.unsubscribe(); } await neuesGesehen(); }catch(e){}   /* dieses Geraet bekommt keine Mitteilungen mehr */
     await AUTH.vergessen();
     Object.keys(localStorage).filter(k => k.startsWith('vapp.')).forEach(k => localStorage.removeItem(k));
     sessionStorage.clear();
@@ -583,6 +584,8 @@ let jobs = [], reminders = [], erledigt = [], V = [], LOGOS = {};
 let kiba = [];
 /* Fixkosten, die der Nutzer in der App aendert oder neu eintraegt (cockpit/fixkosten.json, 22.12.2026) */
 let fix = [];
+/* Mitteilungen (cockpit/push.json): Eintrag "schluessel" (vom PC), "abo:<Kennung>" je Geraet, "probe" = Probe-Mitteilung gewuenscht */
+let PUSH = [];
 /* Eigene Inhaber kommen aus den Daten (daten.js „eigene“), damit keine Namen im öffentlichen Code stehen.
    Ohne Angabe: die Personen aus dem häufigsten gemeinsamen Inhaber („A & B“). */
 let EIGENE = [''];
@@ -615,7 +618,7 @@ async function ladeDaten(neu){
     BASIS = await findeBasis();
     const seit = Date.now(), hole = n => SRC.json('cockpit/' + n + '.json');
     /* alles gleichzeitig holen; uebernommen wird erst, wenn alles da ist */
-    const [t, a, e, r, v, k, fx, lauf, lay] = await Promise.all([SRC.text('cockpit/daten.js'), ...['auftraege', 'erinnerungen', 'erledigt', 'vertraege', 'kinderbetreuung'].map(hole), hole('fixkosten').catch(() => null), hole('lauf').catch(() => null), layoutHolen()]);
+    const [t, a, e, r, v, k, fx, lauf, lay, pu] = await Promise.all([SRC.text('cockpit/daten.js'), ...['auftraege', 'erinnerungen', 'erledigt', 'vertraege', 'kinderbetreuung'].map(hole), hole('fixkosten').catch(() => null), hole('lauf').catch(() => null), layoutHolen(), hole('push').catch(() => null)]);
     if(!t) throw new Error('cockpit/daten.js fehlt im OneDrive-Ordner');
     const neuD = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
     while(drag) await new Promise(f => setTimeout(f, 200));   /* nicht mitten im Verschieben austauschen */
@@ -623,7 +626,7 @@ async function ladeDaten(neu){
     kiba = mergeById(Array.isArray(k) ? k : [], D.kinderbetreuung || []);
     fix = mergeById(Array.isArray(fx) ? fx : [], D.fixkosten || []);
     jobs = mergeById(a || [], D.auftraege); reminders = mergeById(e || [], D.erinnerungen); erledigt = mergeById(r || [], D.erledigt);
-    LAUF = lauf;
+    LAUF = lauf; if(Array.isArray(pu)) PUSH = pu;
     if(Array.isArray(v)) D.vertraege = v;   /* vertraege.json ist aktueller als daten.js */
     ungespeichertes(seit);
   }
@@ -727,7 +730,7 @@ function zeitleiste90(){
 /* Speichern im Hintergrund (16.12.2026): sichern() merkt die Aenderung auf dem Geraet (LS 'warte') und kehrt sofort zurueck, die Oberflaeche
    wartet nicht. Geschrieben wird nur die betroffene Datei: lesen, nach id zusammenfuehren, mit If-Match schreiben. Was nicht ankam
    (kein Netz, App geschlossen), bleibt gemerkt und wird beim naechsten Start, bei Rueckkehr in die App oder mit neuem Netz nachgeholt. */
-const DATEI = {auftraege: [() => jobs, x => jobs = x], erinnerungen: [() => reminders, x => reminders = x], erledigt: [() => erledigt, x => erledigt = x], kinderbetreuung: [() => kiba, x => kiba = x], fixkosten: [() => fix, x => fix = x]};
+const DATEI = {auftraege: [() => jobs, x => jobs = x], erinnerungen: [() => reminders, x => reminders = x], erledigt: [() => erledigt, x => erledigt = x], kinderbetreuung: [() => kiba, x => kiba = x], fixkosten: [() => fix, x => fix = x], push: [() => PUSH, x => PUSH = x]};
 let WARTE = LS.get('warte', {}) || {}, SICHERT = null;
 const GESPEICHERT = {};   /* Datei -> id -> {x, t}: gerade gespeichert; ein gleichzeitig laufendes Laden kennt das evtl. noch nicht */
 const wartend = () => Object.values(WARTE).reduce((n, o) => n + Object.keys(o).length, 0);
@@ -857,7 +860,7 @@ function kalZeit(s){
 }
 function openKal(k){
   if(!KAL) return;
-  const {titel, d, text} = KAL, zeit = kalZeit(titel) || kalZeit(KAL.schritte);
+  const {titel, d, text} = KAL, zeit = kalZeit(titel) || kalZeit((KAL.schritte.match(/\bum\s+\d{1,2}(?:[:.]\d\d)?(?:\s*Uhr)?/gi) || []).join('\n'));   /* Schritte: nur "um 14:30", keine Sprechzeiten */
   ansicht('kal', k);
   const opt = (l, w) => l.map(x => `<option value="${x[0]}"${x[0] === w ? ' selected' : ''}>${x[1]}</option>`).join('');
   openSheet('<div><h2>In den Kalender</h2><div class="k">Zeit festlegen und eintragen</div></div>',
@@ -1063,7 +1066,8 @@ function zeitHtml(){
   const unter = x => `<button class="ze unter" data-k="${esc(x.k)}" data-ziel="${esc(x.k)}"><span class="zx"><span class="z2">${esc(x.s)}</span></span><span class="zw">${zeitWann(x)}</span></button>`;
   const bund = b => { const auf = BUND.has(b.k); return `<div class="zb${auf ? ' auf' : ''}" data-k="${esc(b.k)}"><button class="ze" data-bund="${esc(b.k)}" aria-expanded="${auf}"><span class="ic">${iconAufg(b.v)}</span><span class="zx"><span class="z1">${esc(kurzName(b.v))}</span><span class="z2">${b.xs.length} Punkte offen${auf || b.xs.length > 2 ? '' : ': ' + b.xs.map(x => esc(kurz(x.s))).join(' · ')}</span></span><span class="zw">${zeitWann(b)}</span><svg class="i zpf" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>${auf ? b.xs.map(unter).join('') : ''}</div>`; };
   const l = gr.filter(g => g[3].length).map(([k, t, c, xs]) => { const z = buendeln(k, xs); return `<div class="zt${c}" data-k="t:${k}"><div class="zd"><i></i>${t} (${z.length})</div><div class="zk">${z.map(x => x.xs ? bund(x) : karte(x)).join('')}</div></div>`; }).join('');
-  return (l || '<div class="zleer">Nichts offen ✓</div>') + '<div class="zmehr"><button data-dockgo="du">Alle Aufgaben</button><button data-dockgo="termine">Alle Termine</button></div>';
+  const mit = MIT.bekannt && !MIT.an && Notification.permission !== 'denied' && !LS.get('mitZu', false) ? '<div class="zmehr mith"><button data-dockgo="mit">Mitteilungen einschalten</button><button data-mitzu>Nicht jetzt</button></div>' : '';
+  return mit + (l || '<div class="zleer">Nichts offen ✓</div>') + '<div class="zmehr"><button data-dockgo="du">Alle Aufgaben</button><button data-dockgo="termine">Alle Termine</button></div>';
 }
 /* --- Seite 2: Auswertungen. Auftraege je Monat (Datum "am", sonst Zeitstempel der id) und Zahlungen pro Monat.
    Zahlungen sind berechnet: heutiger Monatsbetrag je Vertrag, gezaehlt ab Beginn bis zum Ende (Kuendigung/Beendet mit Datum).
@@ -1816,13 +1820,63 @@ function termineListe(){
   (D.offen || []).filter(o => o.frist).forEach(o => { const d = parseDate(o.frist); if(d) out.push({d, n: days(d), text: o.titel}); });
   return out.filter(t => t.rem || t.n >= -7).sort(   /* offene Erinnerungen bleiben sichtbar, bis sie erledigt sind */(a,b) => a.d - b.d);
 }
+/* --- Mitteilungen aufs iPhone (Wunsch 29.12.2026): der Waechter auf dem PC meldet Neues ueber den Dienst von Apple.
+   Erlaubnis gibt es nur in der App vom Home-Bildschirm und nur direkt nach einem Tipp. --- */
+const MIT = {geht: MODE === 'onedrive' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window, an: false, bekannt: false};
+const mitPub = () => (PUSH.find(x => x.id === 'schluessel') || {}).pub || '';
+const mitReg = () => Promise.race([navigator.serviceWorker.ready, new Promise((_, f) => setTimeout(() => f(new Error('App bitte einmal schließen und neu öffnen')), 8000))]);
+const mitAbo = async () => MIT.geht ? (await mitReg()).pushManager.getSubscription() : null;
+const mitB64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const mitBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function mitEintrag(s, an){
+  const id = 'abo:' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.endpoint)))].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
+  let x = PUSH.find(y => y.id === id); if(x && x.an === an && !x.tot) return true; if(!x){ x = {id}; PUSH.push(x); }
+  Object.assign(x, {endpoint: s.endpoint, p256dh: mitB64(s.getKey('p256dh')), auth: mitB64(s.getKey('auth')), an, tot: false, ts: Date.now()}); return sichern('push', x);
+}
+/* Stand dieses Geraets; hat iOS die Adresse gewechselt, wird sie neu gespeichert */
+async function mitStand(){
+  if(!MIT.geht || !mitPub()) return;
+  try{ let s = await mitAbo(); if(s && PUSH.some(x => x.tot && x.endpoint === s.endpoint)){ await s.unsubscribe(); s = null; LS.set('mitZu', false); }   /* der PC meldet: Geraet abgemeldet */
+    MIT.an = !!s && Notification.permission === 'granted' && mitB64(s.options.applicationServerKey || new ArrayBuffer(0)) === mitPub(); if(MIT.an) await mitEintrag(s, true); MIT.bekannt = true; }catch(e){ return; }
+  if(!drag) $('#zeit').innerHTML = zeitHtml();
+  if(VIEW && VIEW.k === 'mit') openMit();
+}
+async function mitEin(){
+  const erlaubt = await Notification.requestPermission(); if(erlaubt !== 'granted'){ openMit(); return; }
+  const pm = (await mitReg()).pushManager, alt = await pm.getSubscription(); if(alt) await alt.unsubscribe();
+  const s = await pm.subscribe({userVisibleOnly: true, applicationServerKey: mitBytes(mitPub())});
+  MIT.an = await mitEintrag(s, true); MIT.bekannt = true;
+  $('#zeit').innerHTML = zeitHtml(); toast(MIT.an ? 'Mitteilungen sind eingeschaltet.' : 'Noch nicht gespeichert, wird nachgeholt.');
+}
+async function mitAus(){ const s = await mitAbo(); if(s){ await mitEintrag(s, false); await s.unsubscribe(); } MIT.an = false; LS.set('mitZu', true); $('#zeit').innerHTML = zeitHtml(); toast('Mitteilungen sind ausgeschaltet.'); }
+/* App offen = Neues gesehen: rote Zahl und Mitteilungen weg */
+async function neuesGesehen(){
+  if(!('serviceWorker' in navigator) || document.visibilityState !== 'visible') return;
+  try{ if(window.caches && await caches.has('vapp-push')){ await caches.delete('vapp-push'); if(V.length && Date.now() - (start.last || 0) > 5e3){ start.last = Date.now(); start(); } } if(navigator.clearAppBadge) await navigator.clearAppBadge(); const r = await navigator.serviceWorker.getRegistration(); if(r && r.getNotifications) (await r.getNotifications()).forEach(n => n.close()); }catch(e){}
+}
+const mitZeile = () => MODE === 'onedrive' ? `<div class="sec"><div class="card"><div class="row" data-mit style="color:var(--blue);font-weight:600">Mitteilungen: ${MIT.an ? 'ein' : 'aus'} ›</div></div></div>` : '';
+function openMit(){
+  ansicht('mit');
+  const aus = MIT.geht && Notification.permission === 'denied', text = !MIT.geht ? 'Mitteilungen gehen nur in der App vom Home-Bildschirm. Öffne sie dort und versuche es noch einmal.'
+    : aus ? 'Mitteilungen sind für diese App gesperrt. Schalte sie in den iPhone-Einstellungen unter „Mitteilungen“ bei „Verträge“ wieder ein.'
+    : !mitPub() ? 'Die Mitteilungen sind auf dem PC noch nicht eingerichtet.'
+    : MIT.an ? 'Eingeschaltet auf diesem Gerät.' : 'Ausgeschaltet auf diesem Gerät.';
+  const knopf = !MIT.geht || aus || !mitPub() ? '' : MIT.an ? '<button class="btn" id="mitProbe">Probe schicken</button><button class="btn sec2" id="mitAus">Ausschalten</button>' : '<button class="btn" id="mitEin">Mitteilungen einschalten</button>';
+  openSheet('<div><h2>Mitteilungen</h2><div class="k">Wenn es etwas Neues gibt</div></div>', `<div class="sec"><div class="card"><div class="row"><b>${esc(text)}</b></div></div>${knopf ? `<div class="akt">${knopf}</div>` : ''}</div>
+    <div class="sec"><h3>Das wird gemeldet</h3><div class="card"><div class="row">Claude ist mit einer Anfrage fertig oder hat eine Rückfrage</div><div class="row">Neue Aufgabe für dich</div><div class="row">Neues Schreiben oder Änderung bei einem Vertrag</div><div class="row">Eine Aufgabe ist heute fällig</div><div class="row">Eine Frist oder ein Termin ist in 14 und in 2 Tagen</div></div></div>
+    <p class="m kalh">Zwischen 7 und 22 Uhr, wenn dein PC an ist. In der Mitteilung steht nur die Anzahl, keine Vertragsdaten. Die rote Zahl am App-Symbol verschwindet, sobald du die App öffnest.</p>`);
+  const tun = (id, f) => { const b = $(id); if(b) b.onclick = () => { if(b.disabled) return; b.disabled = true; f().catch(e => toast('Hat nicht geklappt: ' + (e.message || e))).finally(() => { if(VIEW && VIEW.k === 'mit') openMit(); }); }; };
+  tun('#mitEin', mitEin); tun('#mitAus', mitAus);
+  tun('#mitProbe', async () => { let x = PUSH.find(y => y.id === 'probe'); if(!x){ x = {id: 'probe'}; PUSH.push(x); } x.ts = Date.now(); if(await sichern('push', x)) toast('Bestellt. Jetzt die App schließen: Die Probe kommt in etwa zwei Minuten, wenn der PC an ist.'); });
+}
 function openDock(k){
   if(SEITEN.includes(k)){ const n = SEITEN.indexOf(k) + 1; if(n === SEITE) $('#lauf').scrollTo({top: 0, behavior: 'smooth'}); else seite(n); return; }
   if(k === 'scan'){ merken(); openScan(); return; }
+  if(k === 'mit'){ openMit(); return; }
   ansicht(k);
   if(k === 'du'){
     const l = duJobs().sort((a,b) => (b.ts || b.id) - (a.ts || a.id)), auto = autoErledigt();
-    openSheet('<div><h2>Für dich zu tun</h2><div class="k">Was du selbst erledigen musst</div></div>', (l.length ? `<div class="sec"><div class="card">${l.map(jobZeile).join('')}</div></div>` : '<p class="m">Nichts offen ✓</p>') + (auto.length ? `<div class="sec"><h3>Durch deine Mail erledigt</h3><div class="card">${auto.map(x => x.z()).join('')}</div></div>` : '') + `<div class="sec"><div class="card"><div class="row" data-claude style="color:var(--blue);font-weight:600">Alle Aufträge und Ergebnisse</div></div></div>`);
+    openSheet('<div><h2>Für dich zu tun</h2><div class="k">Was du selbst erledigen musst</div></div>', (l.length ? `<div class="sec"><div class="card">${l.map(jobZeile).join('')}</div></div>` : '<p class="m">Nichts offen ✓</p>') + (auto.length ? `<div class="sec"><h3>Durch deine Mail erledigt</h3><div class="card">${auto.map(x => x.z()).join('')}</div></div>` : '') + `<div class="sec"><div class="card"><div class="row" data-claude style="color:var(--blue);font-weight:600">Alle Aufträge und Ergebnisse</div></div></div>` + mitZeile());
     klappKategorien('du');
   } else if(k === 'termine'){
     /* Vertragsfristen stehen schon in „Nächste 90 Tage“ – unten nur Erinnerungen und Vorgänge */
@@ -1845,7 +1899,7 @@ function openDock(k){
     openSheet('<div><h2>Claude</h2><div class="k">Startet von selbst, wenn dein PC an ist</div></div>',
       `<div class="sec"><h3>Neuer Auftrag</h3><textarea id="qText" placeholder="z. B. Fristencheck, Alternativen für die Kfz-Versicherung …"></textarea><button class="btn" id="qSend">Anfrage senden</button></div>` +
       `<div class="sec"><h3>Offen (${offen.length})</h3><div class="card">${offen.map(j => jobHtml(j, true)).join('') || '<div class="row m">Keine</div>'}</div></div>` +
-      `<div class="sec"><h3>Zuletzt erledigt</h3><div class="card">${zuletzt.map(j => jobHtml(j, true)).join('')}</div></div>`);
+      `<div class="sec"><h3>Zuletzt erledigt</h3><div class="card">${zuletzt.map(j => jobHtml(j, true)).join('')}</div></div>` + mitZeile());
     klappKategorien('claude', ['Neuer Auftrag', 'Offen']);
     $('#qSend').onclick = e => { const q = $('#qText').value.trim(); if(!q || e.currentTarget.disabled) return; e.currentTarget.disabled = true; const j = {id: Date.now(), titel: q.slice(0, 60), text: q, am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App', ts: Date.now()}; jobs.push(j); sichern('auftraege', j); toast('Gesendet. Claude startet gleich.'); openDock('claude'); };
   }
@@ -1974,6 +2028,7 @@ $('#sBody').addEventListener('click', e => {
   if(e.target.closest('[data-fixneu]')){ merken(); openFixEdit(''); return; }
   const fb = e.target.closest('[data-fixback]'); if(fb){ fixZurueck(fb.dataset.fixback); return; }
   const o = e.target.closest('[data-open]'); if(o){ e.preventDefault(); const vi = vglIndex(o.dataset.open); if(vi >= 0){ const id = SHEETV; merken(); openVergleich(vi, id); SHEETV = id; return; } SRC.open(o.dataset.open); return; }
+  if(e.target.closest('[data-mit]')){ merken(); openDock('mit'); return; }
   if(e.target.closest('[data-claude]')){ merken(); openDock('claude'); return; }
   const cm = e.target.closest('[data-cmp]'); if(cm && !e.target.closest('a')){ merken(); openVergleich(+cm.dataset.cmp, OFFENV); SHEETV = OFFENV; return; }
   const rb = e.target.closest('[data-rem]');
@@ -2106,7 +2161,7 @@ $('#bNewFolder').onclick = async () => { const nf = {t: 'f', id: 'f' + Date.now(
 $('#bSuche').innerHTML = ico('search'); $('#bSuche').onclick = () => { if(V.length) openSpot(); };
 $('#hSub').addEventListener('click', e => { if(e.target.closest('#bReload')) start(true); });
 $('#namen').addEventListener('click', e => { const b = e.target.closest('[data-person]'); if(!b) return; const p = b.dataset.person; weich(() => { if(!AUS.delete(p)) AUS.add(p); LS.set('aus', [...AUS]); render(); $('#namen').scrollLeft = 0; }); });
-$('#zeit').addEventListener('click', e => { const g = e.target.closest('[data-dockgo]'); if(g){ openDock(g.dataset.dockgo); return; } const bu = e.target.closest('[data-bund]'); if(bu){ const k = bu.dataset.bund; weich(() => { if(!BUND.delete(k)) BUND.add(k); $('#zeit').innerHTML = zeitHtml(); }); return; } const b = e.target.closest('[data-ziel]'); if(b){ merken(); openAufgabe(b.dataset.ziel); } });
+$('#zeit').addEventListener('click', e => { if(e.target.closest('[data-mitzu]')){ LS.set('mitZu', true); $('#zeit').innerHTML = zeitHtml(); toast('Du findest es später unter „Alle Aufgaben“.'); return; } const g = e.target.closest('[data-dockgo]'); if(g){ openDock(g.dataset.dockgo); return; } const bu = e.target.closest('[data-bund]'); if(bu){ const k = bu.dataset.bund; weich(() => { if(!BUND.delete(k)) BUND.add(k); $('#zeit').innerHTML = zeitHtml(); }); return; } const b = e.target.closest('[data-ziel]'); if(b){ merken(); openAufgabe(b.dataset.ziel); } });
 $('#widgets').addEventListener('click', e => { if(e.target.closest('[data-fix]')){ NAV = []; openFix(); return; } const b = e.target.closest('[data-wb]'); if(!b) return; const [w, i] = b.dataset.wb.split(':'), f = $('#wf-' + w);
   b.parentNode.querySelectorAll('.bar').forEach(x => x.classList.toggle('sel', x === b)); if(f && WDATA[w]) f.textContent = WDATA[w][+i]; });
 /* Wischen nach links oeffnet Seite 2 (Ordner), nach rechts zurueck. Nicht beim Bearbeiten und nicht auf der Namenleiste (scrollt selbst seitwaerts). */
@@ -2163,6 +2218,7 @@ async function laden(neu){
     await ladeDaten(neu); await ladeLayout(LAYNEU);
     if(SNAP.sichern() || neu){ if(render.intro) $('#grid').classList.remove('intro'); render(); fensterNachziehen(vorher); }
     if(wartend()) speichern();
+    mitStand();
     if(neu) toast('Aktualisiert');
   }catch(e){
     if(e.message === 'login'){ await AUTH.vergessen(); $('#login').classList.add('on'); $('#bLogin').onclick = () => AUTH.login('select_account'); return; }
@@ -2193,10 +2249,11 @@ const fassungLaden = () => {
 document.addEventListener('visibilitychange', fassungLaden);
 if('serviceWorker' in navigator && location.protocol === 'https:'){ const hatte = !!navigator.serviceWorker.controller;
   const melde = () => { NEUE_FASSUNG = true; fassungLaden(); };
-  navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.typ === 'neueFassung') melde(); });
+  navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.typ === 'neueFassung') melde(); if(e.data && e.data.typ === 'neues' && document.visibilityState === 'visible'){ neuesGesehen(); start.last = Date.now(); start(); } });
   navigator.serviceWorker.addEventListener('controllerchange', () => { if(hatte) melde(); });
   /* erst nach dem Start pruefen, damit nichts den ersten Aufbau bremst */
   setTimeout(() => navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(r => r.update()).catch(() => {}), 1500); }
+document.addEventListener('visibilitychange', neuesGesehen); neuesGesehen();
 start.last = Date.now(); start();
 </script>
 </body>
