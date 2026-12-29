@@ -306,6 +306,8 @@ body.p2 #seiten{ transform:translateX(calc(-100% / 3)); } body.p3 #seiten{ trans
 .wk{ display:flex; justify-content:space-between; align-items:center; gap:6px; }
 .wpf{ flex:none; min-height:44px; font-size:15px; font-weight:600; color:#fff; background:rgba(255,255,255,.18); border-radius:22px; padding:0 16px; }
 .fxw{ width:170px; text-align:left; }
+.row.kv[hidden]{ display:none; } .row.kv:has(.kalg){ align-items:center; } .kalg{ font-size:16px; width:28px; height:28px; margin:8px 0; accent-color:var(--blue); } @media (prefers-color-scheme:dark){ .kin, .kalg{ color-scheme:dark; } }
+#kalTitel{ width:100%; box-sizing:border-box; margin-top:4px; min-height:0; resize:none; overflow:hidden; } .kalh{ margin:14px 4px 0; }
 .wg .wz{ font-size:22px; font-weight:700; letter-spacing:-.3px; margin:1px 0 2px; } .wg .wz small{ font-size:13px; font-weight:500; opacity:.8; letter-spacing:0; }
 .plot{ display:flex; gap:5px; margin-top:12px; }
 .achse{ position:relative; flex:none; height:96px; font-size:12px; opacity:.8; } .achse span{ position:absolute; right:0; transform:translateY(50%); white-space:nowrap; line-height:1; }
@@ -826,22 +828,57 @@ const ICO = {
   cal: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'
 };
 const ico = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICO[n]}</svg>`;
-/* Kalender-Knopf (Wunsch 29.12.2026): Termin direkt aus Datum und Text erzeugen; iPhone fragt "Zum Kalender hinzufuegen".
-   Ganztaegig am Tag der Aufgabe, Erinnerung am Vortag um 9 Uhr. Auch vorbereitete .ics-Dateien gehen so direkt in den Kalender. */
-function kalIcs(titel, d, text){
-  const z = n => String(n).padStart(2, '0'), tag = x => x.getFullYear() + z(x.getMonth() + 1) + z(x.getDate()), n2 = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1), jetzt = new Date();
+/* Kalender-Knopf (Wunsch 29.12.2026): Fenster mit Titel, Datum, Uhrzeit, Dauer und Erinnerung, danach uebernimmt der Kalender.
+   Auch vorbereitete .ics-Dateien gehen so direkt in den Kalender. */
+const kalZ = n => String(n).padStart(2, '0'), kalTag = d => d.getFullYear() + kalZ(d.getMonth() + 1) + kalZ(d.getDate()), kalUtc = d => d.toISOString().replace(/[-:]|\.\d+/g, '');
+/* t = {titel, d, ganz, dauer (Minuten), erin ('' | '60' | '1440'), text}. Ganztaegig: "1 Tag vorher" = Vortag 9 Uhr */
+function kalIcs(t){
   const q = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
-  const stamp = jetzt.getUTCFullYear() + z(jetzt.getUTCMonth() + 1) + z(jetzt.getUTCDate()) + 'T' + z(jetzt.getUTCHours()) + z(jetzt.getUTCMinutes()) + z(jetzt.getUTCSeconds()) + 'Z';
+  const n2 = new Date(t.d.getFullYear(), t.d.getMonth(), t.d.getDate() + 1), tr = !t.erin ? '' : t.ganz && t.erin === '1440' ? '-PT15H' : `-PT${t.erin}M`;
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Vertraege-App//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
-    'UID:' + tag(d) + '-' + Date.now() + '@vertraege-app', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + tag(d), 'DTEND;VALUE=DATE:' + tag(n2),
-    'SUMMARY:' + q(titel), text ? 'DESCRIPTION:' + q(text) : '', 'TRANSP:TRANSPARENT',
-    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + q(titel), 'TRIGGER:-PT15H', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
+    'UID:' + kalTag(t.d) + '-' + Date.now() + '@vertraege-app', 'DTSTAMP:' + kalUtc(new Date()),
+    ...(t.ganz ? ['DTSTART;VALUE=DATE:' + kalTag(t.d), 'DTEND;VALUE=DATE:' + kalTag(n2), 'TRANSP:TRANSPARENT'] : ['DTSTART:' + kalUtc(t.d), 'DTEND:' + kalUtc(new Date(+t.d + t.dauer * 60000))]),
+    'SUMMARY:' + q(t.titel), ...(t.text ? ['DESCRIPTION:' + q(t.text)] : []),
+    ...(tr ? ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + q(t.titel), 'TRIGGER:' + tr, 'END:VALARM'] : []), 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
 }
+/* iPhone/iPad: im selben Fenster oeffnen (am Geraet geprueft 29.12.2026). Ein neues Fenster oder eine data:-Adresse bleibt in der Home-Bildschirm-App leer. */
 function kalOeffnen(ics, name){
   const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  if(ios){ const u = 'data:text/calendar;charset=utf-8,' + encodeURIComponent(ics); const w = window.open(u, '_blank'); if(!w) location.href = u; return; }
-  const u = URL.createObjectURL(new Blob([ics], {type: 'text/calendar;charset=utf-8'})), a = document.createElement('a');
-  a.href = u; a.download = String(name || 'Termin').replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 60) + '.ics'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000);
+  const u = URL.createObjectURL(new Blob([ics], {type: 'text/calendar;charset=utf-8'})); setTimeout(() => URL.revokeObjectURL(u), 600000);
+  if(ios){ location.href = u; return; }
+  const a = document.createElement('a');
+  a.href = u; a.download = String(name || 'Termin').replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 60) + '.ics'; document.body.appendChild(a); a.click(); a.remove();
+}
+/* Uhrzeit aus dem Aufgabentext ("um 14:30", "9 Uhr", "8.30 Uhr"; bei "10 bis 12 Uhr" der Beginn); nur wenn genau eine genannt ist */
+function kalZeit(s){
+  const U = '([01]?\\d|2[0-3])(?:[:.]([0-5]\\d))?', f = [...String(s || '').matchAll(new RegExp(`(?:^|[^\\d.,:])(?:${U}\\s*(?:Uhr\\s*)?(?:bis|und|-|–)\\s*)?${U}\\s*Uhr\\b|\\bum\\s+([01]?\\d|2[0-3]):([0-5]\\d)(?!\\d)`, 'gi'))]
+    .map(m => m[1] ? kalZ(m[1]) + ':' + (m[2] || '00') : m[3] ? kalZ(m[3]) + ':' + (m[4] || '00') : kalZ(m[5]) + ':' + m[6]);
+  return new Set(f).size === 1 ? f[0] : '';
+}
+function openKal(k){
+  if(!KAL) return;
+  const {titel, d, text} = KAL, zeit = kalZeit(titel) || kalZeit(KAL.schritte);
+  ansicht('kal', k);
+  const opt = (l, w) => l.map(x => `<option value="${x[0]}"${x[0] === w ? ' selected' : ''}>${x[1]}</option>`).join('');
+  openSheet('<div><h2>In den Kalender</h2><div class="k">Zeit festlegen und eintragen</div></div>',
+    `<div class="sec"><div class="card">
+    <div class="row"><label class="m" for="kalTitel">Titel</label><textarea id="kalTitel" rows="2" maxlength="200">${esc(titel)}</textarea></div>
+    <label class="row kv"><span>Datum</span><input class="kin fxw" id="kalDat" type="date" value="${d.getFullYear()}-${kalZ(d.getMonth() + 1)}-${kalZ(d.getDate())}"></label>
+    <label class="row kv"><span>Ganztägig</span><input class="kalg" id="kalGanz" type="checkbox"></label>
+    <label class="row kv" data-kalzeit><span>Uhrzeit</span><input class="kin fxw" id="kalUhr" type="time" value="${zeit || '09:00'}"></label>
+    <label class="row kv" data-kalzeit><span>Dauer</span><select class="kin fxw" id="kalDauer">${opt([['15', '15 Minuten'], ['30', '30 Minuten'], ['60', '1 Stunde'], ['120', '2 Stunden'], ['240', '4 Stunden']], '30')}</select></label>
+    <label class="row kv"><span>Erinnerung</span><select class="kin fxw" id="kalErin">${opt([['', 'keine'], ['60', '1 Stunde vorher'], ['1440', '1 Tag vorher']], '1440')}</select></label>
+    </div><div class="akt"><button class="btn" id="kalLos">Eintragen</button></div><p class="m kalh">Den Kalender legt das iPhone selbst fest. Anderer Kalender gewünscht? Den Termin danach in der Kalender-App öffnen und unter „Bearbeiten“ den Kalender ändern.</p></div>`);
+  const ti = $('#kalTitel'), hoch = () => { ti.style.height = 'auto'; ti.style.height = ti.scrollHeight + 2 + 'px'; }; ti.oninput = hoch; hoch();
+  const ganz = $('#kalGanz'); ganz.onchange = () => {
+    document.querySelectorAll('[data-kalzeit]').forEach(r => r.hidden = ganz.checked);
+    const o = $('#kalErin').options[1]; o.hidden = o.disabled = ganz.checked; if(ganz.checked && $('#kalErin').value === '60') $('#kalErin').value = '1440'; };
+  $('#kalLos').onclick = () => {
+    const t = $('#kalTitel').value.replace(/\s+/g, ' ').trim(), dt = $('#kalDat').value, uhr = $('#kalUhr').value;
+    if(!t){ toast('Bitte einen Titel eingeben.'); return; } if(!dt){ toast('Bitte ein Datum wählen.'); return; } if(!ganz.checked && !uhr){ toast('Bitte eine Uhrzeit wählen.'); return; }
+    const [j, m, g] = dt.split('-').map(Number), [h, mi] = ganz.checked ? [0, 0] : uhr.split(':').map(Number);
+    kalOeffnen(kalIcs({titel: t, d: new Date(j, m - 1, g, h, mi), ganz: ganz.checked, dauer: Number($('#kalDauer').value), erin: $('#kalErin').value, text}), t);
+  };
 }
 async function kalDatei(p){
   try{ const t = MODE === 'vorschau' ? await (await fetch('../' + encPath(p))).text() : await SRC.text(p);
@@ -1140,7 +1177,7 @@ function openAufgabe(k){
   const kLink = art === 'v' && /^https:\/\/[^\s"'<>]+$/i.test(String(v.kuendigungsLink || '').trim()) ? String(v.kuendigungsLink).trim() : '', zu = art === 'r' && x.auftrag ? jobs.find(j => String(j.id) === String(x.auftrag)) : null;
   if(art === 'j' && !d){ const dj = parseDate(duAufgabe(x)); if(dj && dj >= today) d = dj; }
   const hatIcs = (art === 'j' || art === 'r') && (x.aktionen || []).some(a => a.typ === 'datei' && /\.ics$/i.test(a.pfad || ''));
-  KAL = d && !hatIcs ? {titel: (v ? kurzName(v) + ': ' : '') + titel, d, text: [...schritte.map((s, i) => (i + 1) + '. ' + rein(s)), warum].filter(Boolean).join('\n')} : null;
+  KAL = d && !hatIcs ? {titel: (v ? kurzName(v) + ': ' : '') + titel, d, schritte: schritte.map(rein).join("\n"), text: [...schritte.map((s, i) => (i + 1) + '. ' + rein(s)), warum].filter(Boolean).join('\n')} : null;
   const akt = (KAL ? `<div class="akt"><button data-kal>${ico('cal')} In den Kalender</button></div>` : '') + (art === 'j' || art === 'r' ? aktionenHtml(x) : '') + (kLink ? `<div class="akt"><a href="${esc(kLink)}" target="_blank" rel="noopener noreferrer">Kündigungsbutton ↗</a></div>` : '') + (art === 'r' && v && v.id === KIBA_ID ? '<div class="akt"><button data-kiba>Quartal abrechnen öffnen</button></div>' : '') + (zu ? `<div class="akt"><button class="sec2" data-aufg="j:${esc(zu.id)}">Dazu vorbereitet: ${esc(duAufgabe(zu) || zu.titel)}</button></div>` : '');
   openSheet(`<div><h2>Aufgabe</h2><div class="k">${v ? esc(kurzName(v)) : 'ohne Vertrag'}</div></div>`,
     `<div class="sec"><h3>Das ist zu tun</h3><div class="card"><div class="row auf">${d ? terminTag(d) : ''}<b class="at">${esc(titel)}</b>${schritte.length ? `<ol>${schritte.map(s => `<li>${esc(s)}</li>`).join('')}</ol>` : ''}</div>${extra}${akt ? `<div class="row">${akt}</div>` : ''}${fertig ? `<div class="row"><div class="akt">${fertig}</div></div>` : ''}</div></div>` +
@@ -1280,6 +1317,7 @@ function zurueck(){
   else if(n.k === 'vgl'){ openVergleich(n.id, n.vid); SHEETV = n.vid; }
   else if(n.k === 'fix') openFix();
   else if(n.k === 'fixe') openFixEdit(n.id);
+  else if(n.k === 'kal'){ if(openAufgabe(n.id) !== false) openKal(n.id); }
   else openDock(n.k);
   $('#sBody').scrollTop = n.y;
 }
@@ -1930,7 +1968,7 @@ $('#spSend').onclick = () => {
 /* Klicks im Sheet */
 
 $('#sBody').addEventListener('click', e => {
-  if(e.target.closest('[data-kal]')){ if(KAL) kalOeffnen(kalIcs(KAL.titel, KAL.d, KAL.text), KAL.titel); return; }
+  if(e.target.closest('[data-kal]')){ if(KAL){ const k = VIEW && VIEW.id; merken(); openKal(k); } return; }
   const kd = e.target.closest('[data-kaldatei]'); if(kd){ kalDatei(kd.dataset.kaldatei); return; }
   const fv =e.target.closest('[data-fixv]'); if(fv){ merken(); openFixEdit(fv.dataset.fixv); return; }
   if(e.target.closest('[data-fixneu]')){ merken(); openFixEdit(''); return; }
