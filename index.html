@@ -347,6 +347,92 @@ body.p2 #seiten{ transform:translateX(calc(-100% / 3)); } body.p3 #seiten{ trans
 @media (prefers-reduced-motion: reduce){ .klk .kv2{ transition:none; } }
 .dreh{ display:inline-block; font-style:normal; } .laedt .dreh{ animation:dreh 1s linear infinite; } @keyframes dreh{ to{ transform:rotate(360deg); } }
 @media (prefers-reduced-motion: reduce){ .laedt .dreh{ animation:none; opacity:.5; } }
+/*UEBERGAENGE-CSS*/
+/* Übergänge – gemeinsamer Baustein. Quelle: claude-hub/bausteine/uebergaenge (dort ändern, dann kopieren). */
+.u-nur { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.u-z { font-style: normal; display: inline-block; }
+.u-z::before { content: attr(data-z); white-space: pre; }
+
+/* 1 Leuchtende Ränder */
+.u-rand { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 90; pointer-events: none; -webkit-filter: blur(9px); filter: blur(9px); animation: u-ein .35s ease-out; transition: opacity .4s; }
+.u-rand.u-weg { opacity: 0; }
+.u-rand-ring { position: absolute; top: -4px; right: -4px; bottom: -4px; left: -4px; padding: 13px; border-radius: 46px; overflow: hidden;
+  -webkit-mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000); -webkit-mask-composite: xor; mask: linear-gradient(#000, #000) content-box exclude, linear-gradient(#000, #000); }
+.u-rand-farbe { position: absolute; top: 50%; left: 50%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax;
+  background: conic-gradient(#ff5fa2, #ffb347, #7ee0c3, #4aa8ff, #a06bff, #ff5fa2); animation: u-dreh 2.6s linear infinite; }
+
+/* 2 Bogen */
+.u-flug { position: fixed; left: 0; top: 0; z-index: 80; pointer-events: none; will-change: transform; }
+.u-flug-zeichen { font-size: 40px; line-height: 1; }
+
+/* 3 Stauchen und Dehnen */
+.u-druck { transition: transform .32s cubic-bezier(.3, 1.9, .5, 1); }
+.u-druck:active { transform: scale(1.03, .93); transition-duration: .08s; }
+
+/* 4 Wort */
+.u-wort { position: relative; display: inline-block; white-space: nowrap; }
+.u-wort .u-geht { position: absolute; }
+.u-wort .u-kommt { opacity: 0; }
+.u-wort.u-los .u-z { transition: transform .42s cubic-bezier(.3, .9, .3, 1), opacity .3s, -webkit-filter .3s, filter .3s; }
+.u-wort.u-los .u-kommt { opacity: 1; animation: u-scharf .4s ease-out; }
+.u-wort.u-los .u-geht { opacity: 0; -webkit-filter: blur(4px); filter: blur(4px); }
+
+/* 6 Dschinn */
+.u-geist { position: fixed !important; margin: 0 !important; max-width: none !important; max-height: none !important; overflow: hidden !important; z-index: 85; pointer-events: none; will-change: transform; animation: none !important; }
+
+/* 7 Symbolwechsel */
+.u-symbol { position: relative; }
+.u-symbol-alt { position: absolute !important; animation: u-symbol-weg .32s ease-in forwards; }
+.u-symbol-neu { animation: u-symbol-da .34s ease-out; }
+
+/* 8 Zählwerk */
+.u-zaehl { display: inline-flex; font-variant-numeric: tabular-nums; }
+.u-zelle { display: block; overflow: hidden; }
+.u-streifen { display: block; }
+.u-streifen .u-z { display: block; text-align: center; }
+.u-rollt { transition: transform .56s cubic-bezier(.25, .9, .3, 1); animation: u-rollt .56s linear; }
+
+/* 9 Lupe wird Suchfeld */
+.u-suche { position: relative; width: 48px; max-width: 100%; height: 48px; border-radius: 24px; transition: width .36s cubic-bezier(.3, 1, .4, 1); }
+.u-suche.offen { width: 100%; }
+.u-suche > input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; margin: 0; padding: 0 16px 0 46px; border-radius: 24px; opacity: 0; visibility: hidden; transition: opacity .2s; }
+.u-suche.offen > input { opacity: 1; visibility: visible; }
+.u-lupe { position: absolute; top: 0; left: 0; z-index: 1; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 24px; background: transparent; color: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.u-lupe svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; transition: transform .36s; }
+.u-suche.offen .u-lupe svg { transform: scale(.85) rotate(-12deg); }
+
+/* 10 Ring wird Häkchen */
+.u-ring { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.u-ring .u-bahn { opacity: .22; }
+.u-ring .u-bogen { stroke-dasharray: 57; stroke-dashoffset: 0; transform: rotate(-90deg); transform-origin: 12px 12px; }
+.u-ring .u-haken { stroke-dasharray: 14; stroke-dashoffset: 0; }
+.u-ring.laeuft { animation: u-dreh .9s linear infinite; }
+.u-ring.laeuft .u-bogen { stroke-dashoffset: 40; }
+.u-ring.laeuft .u-haken { opacity: 0; }
+.u-ring.fertig .u-bogen { animation: u-ring-zu .38s ease-out; }
+.u-ring.fertig .u-haken { animation: u-haken .3s ease-out .32s backwards; }
+
+@keyframes u-ein { from { opacity: 0; } }
+@keyframes u-dreh { to { transform: rotate(360deg); } }
+@keyframes u-scharf { from { opacity: 0; -webkit-filter: blur(4px); filter: blur(4px); } }
+@keyframes u-symbol-weg { to { opacity: 0; transform: scale(.4); -webkit-filter: blur(6px); filter: blur(6px); } }
+@keyframes u-symbol-da { from { opacity: 0; transform: scale(.4); -webkit-filter: blur(6px); filter: blur(6px); } }
+@keyframes u-rollt { 30% { -webkit-filter: blur(1.6px); filter: blur(1.6px); } 100% { -webkit-filter: none; filter: none; } }
+@keyframes u-ring-zu { from { stroke-dashoffset: 40; } }
+@keyframes u-haken { from { stroke-dashoffset: 14; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .u-rand, .u-rand-farbe, .u-ring *, .u-symbol-alt, .u-symbol-neu { animation: none !important; }
+  .u-druck, .u-druck:active, .u-suche, .u-suche > input, .u-lupe svg { transition: none; }
+  .u-druck:active { transform: none; }
+  .u-ring.laeuft { animation-duration: 2.4s; }
+}
+/*ENDE-CSS*/
+/* Übergänge in dieser App */
+.lupe{ transition:transform .32s var(--spring); } .lupe:active{ transform:scale(1.06,.88); }
+#toast .u-ring{ width:18px; height:18px; vertical-align:-4px; margin-right:7px; }
+#sheet.sofort, #sheet.sofort .s{ transition:none !important; } #sheet.sofort .s{ opacity:0 !important; }
+.u-wirt{ visibility:visible !important; background:none !important; pointer-events:none; }
 </style>
 </head>
 <body>
@@ -389,6 +475,235 @@ body.p2 #seiten{ transform:translateX(calc(-100% / 3)); } body.p3 #seiten{ trans
 <div id="toast"></div>
 
 <script>
+/*UEBERGAENGE-JS*/
+/* Übergänge – gemeinsamer Baustein für alle Apps. Quelle: claude-hub/bausteine/uebergaenge (dort ändern, dann kopieren).
+   Ohne fremde Bibliothek, läuft ab iOS 12, keine Inline-Styles im HTML (strenge CSP).
+   Bei „Bewegung reduzieren“ steht sofort das Endergebnis da. Der echte Text steht immer im Element, bewegte Zeichen sind nur Zierde. */
+(function (w) {
+  'use strict';
+  var doc = w.document;
+  function ruhig() { return !w.uebergangImmer && !!(w.matchMedia && w.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function neu(tag, klasse) { var e = doc.createElement(tag); if (klasse) e.className = klasse; return e; }
+  function mitte(r) { return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+  function sichtbar(r) { return !!r && r.width > 0 && r.bottom > 0 && r.top < w.innerHeight && r.right > 0 && r.left < w.innerWidth; }
+  function rechteck(z) { return z && z.getBoundingClientRect ? z.getBoundingClientRect() : z; }
+  /* Laufende Verwandlung am selben Element abbrechen, damit nie zwei übereinander liegen */
+  function beginne(el) { el.uLauf = (el.uLauf || 0) + 1; return el.uLauf; }
+
+  // 1 Leuchtende Ränder: rand(true) beim Laden, rand(false) danach. Mindestens 0,9 Sekunden, sonst flackert es.
+  var licht = null, lichtSeit = 0, lichtAus = null;
+  function rand(an, wohin) {
+    if (an) {
+      clearTimeout(lichtAus);
+      if (licht) return;
+      licht = neu('div', 'u-rand'); licht.setAttribute('aria-hidden', 'true');
+      licht.appendChild(neu('div', 'u-rand-ring')).appendChild(neu('div', 'u-rand-farbe'));
+      (wohin || doc.body).appendChild(licht); lichtSeit = Date.now();
+    } else if (licht) {
+      clearTimeout(lichtAus);
+      lichtAus = setTimeout(function () {
+        var l = licht; licht = null; if (!l) return;
+        l.classList.add('u-weg'); setTimeout(function () { l.remove(); }, 450);
+      }, Math.max(0, 900 - (Date.now() - lichtSeit)));
+    }
+  }
+
+  // 2 Bewegung im Bogen: Kopie eines Elements (oder ein Zeichen) fliegt von einer Stelle zur anderen
+  function bogen(was, von, nach, fertig) {
+    var a = rechteck(von), b = rechteck(nach);
+    if (ruhig() || !a || !b || !a.width) { if (fertig) fertig(); return; }
+    var g;
+    if (typeof was === 'string') { g = neu('div', 'u-flug u-flug-zeichen'); g.textContent = was; }
+    else { g = neu('div', 'u-flug'); var k = was.cloneNode(true); k.removeAttribute('id'); k.style.width = a.width + 'px'; k.style.height = a.height + 'px'; k.style.margin = '0'; g.appendChild(k); }
+    g.setAttribute('aria-hidden', 'true');
+    doc.body.appendChild(g);
+    var s = mitte(a), z = mitte(b), hoch = Math.min(170, 60 + Math.abs(z.x - s.x) * 0.25 + Math.abs(z.y - s.y) * 0.18), dauer = 620, t0 = null, zu = false;
+    function stelle(t) {
+      var e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+      g.style.transform = 'translate(' + (s.x + (z.x - s.x) * e) + 'px,' + (s.y + (z.y - s.y) * e - 4 * hoch * e * (1 - e)) + 'px) translate(-50%,-50%) scale(' + (1 - 0.65 * e) + ')';
+      g.style.opacity = String(t < 0.8 ? 1 : (1 - t) * 5);
+    }
+    function ende() { if (zu) return; zu = true; g.remove(); if (fertig) fertig(); }
+    stelle(0);
+    w.requestAnimationFrame(function schritt(jetzt) {
+      if (zu) return;
+      if (t0 === null) t0 = jetzt;
+      var t = Math.min(1, (jetzt - t0) / dauer);
+      stelle(t);
+      if (t < 1) w.requestAnimationFrame(schritt); else ende();
+    });
+    setTimeout(ende, dauer + 400);   // falls die App gerade im Hintergrund ist
+  }
+
+  /* Spielt eine Bewegung bis zum Ende und beginnt bei erneutem Tippen von vorn. Kein Abbruch nach fester Zeit:
+     Zeichnet der Browser spät, wäre die Bewegung sonst vorbei, bevor sie zu sehen war. */
+  function spiele(el, bilder, wie) {
+    if (!el.animate) return;
+    if (el.uSpiel) el.uSpiel.cancel();
+    var a = el.uSpiel = el.animate(bilder, wie);
+    if (doc.timeline && doc.timeline.currentTime !== null) a.startTime = doc.timeline.currentTime;   // sofort los, nicht erst beim nächsten Bild
+  }
+
+  // 3 Stauchen und Dehnen: einmal federn. Beim Drücken genügt die Klasse u-druck.
+  function federn(el) {
+    if (ruhig()) return;
+    spiele(el, [{ transform: 'none' }, { transform: 'scale(1.15, .8)', offset: .22 }, { transform: 'scale(.92, 1.12)', offset: .48 },
+      { transform: 'scale(1.04, .96)', offset: .72 }, { transform: 'none' }], { duration: 650, easing: 'ease-out' });
+  }
+
+  /* Zeichen als Zierde: stehen nur in data-z, damit Vorlesen und Suchen den echten Text finden */
+  function zeichen(z) { var i = neu('i', 'u-z'); i.setAttribute('data-z', z); return i; }
+  function huelle(el, text, klasse) {
+    el.textContent = '';
+    var echt = neu('span', 'u-nur'), z = neu('span', klasse);
+    echt.textContent = text; z.setAttribute('aria-hidden', 'true');
+    el.appendChild(echt); el.appendChild(z);
+    return z;
+  }
+
+  // 4 Wort verwandelt sich: gleiche Buchstaben rutschen, neue erscheinen, alte verschwinden
+  function wort(el, text) {
+    var alt = el.textContent;
+    if (alt === text) return;
+    var lauf = beginne(el);
+    if (ruhig() || !alt || !el.offsetWidth || alt.length > 60 || text.length > 60) { el.textContent = text; return; }
+    var h1 = huelle(el, alt, 'u-wort'), a = alt.split('').map(function (c) { return h1.appendChild(zeichen(c)); });
+    var altR = a.map(function (x) { return x.getBoundingClientRect(); });
+    var h2 = huelle(el, text, 'u-wort'), n = text.split('').map(function (c) { return h2.appendChild(zeichen(c)); });
+    var basis = h2.getBoundingClientRect(), neuR = n.map(function (x) { return x.getBoundingClientRect(); });
+    // längste gemeinsame Buchstabenfolge
+    var L = [], i, j;
+    for (i = alt.length; i >= 0; i--) { L[i] = []; for (j = text.length; j >= 0; j--) L[i][j] = i === alt.length || j === text.length ? 0 : alt[i] === text[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]); }
+    var paar = {}, bleibt = {}; i = 0; j = 0;
+    while (i < alt.length && j < text.length) {
+      if (alt[i] === text[j]) { paar[j] = i; bleibt[i] = true; i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) i++; else j++;
+    }
+    n.forEach(function (x, k) {
+      if (paar[k] === undefined) { x.classList.add('u-kommt'); return; }
+      var r = altR[paar[k]]; x.style.transform = 'translate(' + (r.left - neuR[k].left) + 'px,' + (r.top - neuR[k].top) + 'px)';
+    });
+    altR.forEach(function (r, k) {
+      if (bleibt[k]) return;
+      var x = zeichen(alt[k]); x.classList.add('u-geht'); x.style.left = (r.left - basis.left) + 'px'; x.style.top = (r.top - basis.top) + 'px'; h2.appendChild(x);
+    });
+    void h2.offsetWidth; h2.classList.add('u-los');
+    n.forEach(function (x) { x.style.transform = ''; });
+    setTimeout(function () { if (el.uLauf === lauf) el.textContent = text; }, 480);
+  }
+
+  // 5 Nacheinander erscheinen
+  function nacheinander(liste, abstand) {
+    if (ruhig()) return;
+    var l = Array.prototype.slice.call(liste).slice(0, 60);
+    l.forEach(function (x, i) {
+      spiele(x, [{ opacity: 0, transform: 'translateY(26px) scale(.86)' }, { opacity: 1, transform: 'none' }],
+        { duration: 420, delay: Math.min(i, 15) * (abstand || 40), easing: 'cubic-bezier(.2, 1.2, .4, 1)', fill: 'backwards' });
+    });
+  }
+
+  // 6 Dschinn (angenähert): Eine Kopie wird schmal und verschwindet im Ziel. Das echte Fenster ist sofort zu.
+  function dschinn(quelle, ziel, wirt) {
+    var a = rechteck(quelle), b = rechteck(ziel);
+    if (ruhig() || !quelle.animate || !sichtbar(a) || !sichtbar(b)) return false;
+    var g = quelle.cloneNode(true), s = g.style, oben = quelle.scrollTop;
+    // Kennungen bleiben, damit die Gestaltung stimmt: Die Kopie steht hinten im Dokument, gefunden wird immer das Original
+    g.setAttribute('aria-hidden', 'true'); g.setAttribute('inert', ''); g.classList.add('u-geist');
+    // Die Kopie darf nie als offenes Fenster gelten und keine Auswahlknöpfe des Originals umschalten
+    s.setProperty('display', w.getComputedStyle(quelle).display, 'important'); g.removeAttribute('open');
+    Array.prototype.forEach.call(g.querySelectorAll('[name]'), function (x) { x.removeAttribute('name'); });
+    s.left = a.left + 'px'; s.top = a.top + 'px'; s.width = a.width + 'px'; s.height = a.height + 'px';
+    (wirt || doc.body).appendChild(g); g.scrollTop = oben;   // wirt: anderer Halter, falls die Gestaltung daran hängt
+    var m = mitte(b), x = Math.max(4, Math.min(96, (m.x - a.left) / a.width * 100)), unten = m.y > a.top + a.height / 2;
+    function form(o1, o2, u1, u2) { return 'polygon(' + o1 + '% 0%,' + o2 + '% 0%,' + u2 + '% 100%,' + u1 + '% 100%)'; }
+    var eng = unten ? form(6, 94, x - 6, x + 6) : form(x - 6, x + 6, 6, 94), k = Math.max(0.04, b.width / a.width);
+    s.transformOrigin = x + '% ' + (unten ? 100 : 0) + '%';
+    var dx = m.x - (a.left + a.width * x / 100), dy = m.y - (unten ? a.bottom : a.top);
+    var lauf = g.animate([
+      { transform: 'none', clipPath: form(0, 100, 0, 100), webkitClipPath: form(0, 100, 0, 100), opacity: 1 },
+      { transform: 'translate(' + dx * 0.35 + 'px,' + dy * 0.35 + 'px) scale(.92,.8)', clipPath: eng, webkitClipPath: eng, opacity: 1, offset: 0.45 },
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + k + ',.02)', clipPath: eng, webkitClipPath: eng, opacity: 0.2 }
+    ], { duration: 430, easing: 'cubic-bezier(.45,0,.6,1)', fill: 'forwards' });
+    function weg() { g.remove(); }
+    lauf.onfinish = weg; setTimeout(weg, 800);
+    return true;
+  }
+  /** Fenster (<dialog>) beim Schließen ins Ziel saugen, egal ob Knopf, Tipp daneben oder Esc. ziel() liefert das Element. */
+  function dschinnFenster(dlg, ziel) {
+    var zu = dlg.close;
+    function los() { var z = dlg.open && ziel(); if (z) dschinn(dlg, z); }
+    dlg.close = function (x) { los(); if (x === undefined) zu.call(dlg); else zu.call(dlg, x); };
+    dlg.addEventListener('cancel', function (e) { if (e.target === dlg) los(); });
+  }
+
+  // 7 Symbolwechsel mit Unschärfe: neues Symbol (Element) ersetzt den Inhalt des Halters
+  function symbol(halter, neues) {
+    var alt = halter.firstElementChild;
+    if (ruhig() || !alt) { halter.textContent = ''; halter.appendChild(neues); return; }
+    Array.prototype.slice.call(halter.children, 1).forEach(function (x) { x.remove(); });
+    halter.classList.add('u-symbol'); alt.classList.add('u-symbol-alt'); neues.classList.add('u-symbol-neu'); halter.appendChild(neues);
+    setTimeout(function () { alt.remove(); neues.classList.remove('u-symbol-neu'); }, 360);
+  }
+
+  // 8 Zählwerk: geänderte Ziffern rollen, alles andere bleibt stehen
+  function zaehle(el, nach, von) {
+    nach = String(nach);
+    if (von === undefined) { von = el.textContent; if (von === nach) return; }   // steht schon da oder rollt gerade dorthin
+    von = String(von);
+    var lauf = beginne(el);
+    if (ruhig() || von === nach || !/\d/.test(von) || !el.offsetWidth) { el.textContent = nach; return; }
+    var h = huelle(el, nach, 'u-zaehl'), rauf = parseFloat(nach.replace(/[^\d]/g, '')) >= parseFloat(von.replace(/[^\d]/g, '')), streifen = [];
+    nach.split('').forEach(function (z, i) {
+      var a = von[von.length - nach.length + i];
+      if (!/\d/.test(z) || a === z) { h.appendChild(zeichen(z)); return; }
+      if (!/\d/.test(a || '')) a = '0';
+      var zelle = h.appendChild(neu('span', 'u-zelle')), st = zelle.appendChild(neu('span', 'u-streifen')), folge = [+a];
+      while (folge[folge.length - 1] !== +z) folge.push((folge[folge.length - 1] + (rauf ? 1 : 9)) % 10);
+      if (!rauf) folge.reverse();   // abwärts: Streifen läuft nach unten
+      folge.forEach(function (d) { st.appendChild(zeichen(String(d))); });
+      streifen.push({ st: st, zelle: zelle, n: folge.length, i: streifen.length });
+    });
+    streifen.forEach(function (s) {
+      s.zelle.style.height = s.st.offsetHeight / s.n + 'px';
+      var weit = 'translateY(' + -(s.n - 1) / s.n * 100 + '%)';
+      s.st.style.transform = rauf ? 'none' : weit; void s.st.offsetWidth;
+      s.st.classList.add('u-rollt'); s.st.style.transitionDelay = s.st.style.animationDelay = s.i * 60 + 'ms';
+      s.st.style.transform = rauf ? weit : 'none';
+    });
+    setTimeout(function () { if (el.uLauf === lauf) el.textContent = nach; }, 650 + streifen.length * 60);
+  }
+
+  // 9 Lupe wird Suchfeld: hüllt ein vorhandenes Eingabefeld ein. Leer verlassen = wieder zur Lupe.
+  function suchfeld(feld, name, gemerkt) {
+    var h = neu('div', 'u-suche'), k = neu('button', 'u-lupe'); k.type = 'button';
+    k.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5"/></svg>';
+    if (feld.parentNode) feld.parentNode.insertBefore(h, feld);
+    h.appendChild(k); h.appendChild(feld);
+    function stelle(an) {
+      h.classList.toggle('offen', an); k.setAttribute('aria-expanded', String(an)); k.setAttribute('aria-label', name || 'Suchen');
+      if (gemerkt) gemerkt(an);
+    }
+    stelle(!!feld.value);
+    k.addEventListener('click', function () { stelle(true); feld.focus(); });
+    feld.addEventListener('blur', function () { setTimeout(function () { if (h.parentNode && !feld.value && doc.activeElement !== feld) stelle(false); }, 120); });
+    h.oeffne = function () { stelle(true); };
+    return h;
+  }
+
+  // 10 Ring wird Häkchen: art 'laeuft' (dreht), 'fertig' (schließt sich, Haken zeichnet sich) oder 'still' (steht fertig da)
+  function ringHtml(art) {
+    return '<svg class="u-ring ' + (art || 'laeuft') + '" viewBox="0 0 24 24" aria-hidden="true"><circle class="u-bahn" cx="12" cy="12" r="9"/><circle class="u-bogen" cx="12" cy="12" r="9"/><path class="u-haken" d="M7.6 12.4l3.1 3.1 5.9-6.6"/></svg>';
+  }
+  function ring(art) { var d = neu('div'); d.innerHTML = ringHtml(art); return d.firstChild; }
+
+  // iPhone: Ohne diesen Zuhörer reagiert :active in Safari nicht auf den Finger
+  if (doc.addEventListener) doc.addEventListener('touchstart', function () {}, { passive: true });
+
+  w.Uebergang = { ruhig: ruhig, rand: rand, bogen: bogen, federn: federn, wort: wort, nacheinander: nacheinander, dschinn: dschinn, dschinnFenster: dschinnFenster,
+    symbol: symbol, zaehle: zaehle, suchfeld: suchfeld, ring: ring, ringHtml: ringHtml };
+})(window);
+/*ENDE-JS*/
+</script>
+<script>
 'use strict';
 const CFG = window.APP_CONFIG || {};
 const $ = s => document.querySelector(s);
@@ -402,7 +717,9 @@ const eur = n => n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 const BEISPIEL = new URLSearchParams(location.search).has('beispiel') && location.protocol !== 'https:';
 const LSP = BEISPIEL ? 'vapp.test.' : 'vapp.';
 const LS = { get(k,d){ try{ return JSON.parse(localStorage.getItem(LSP+k)) ?? d }catch(e){ return d } }, set(k,v){ try{ localStorage.setItem(LSP+k, JSON.stringify(v)) }catch(e){} } };
-function toast(t){ const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200); }
+/* Ring dreht beim Laden und wird beim Erfolg zum Haken; alles andere bleibt reiner Text */
+const TOAST_OK = /^(Aktualisiert|Abgehakt|Gespeichert|Gesendet|Erinnerung erledigt|Antwort gesendet|Im Eingang abgelegt)/;
+function toast(t){ const el = $('#toast'); el.textContent = t; const r = t === 'Lade …' ? 'laeuft' : TOAST_OK.test(t) ? 'fertig' : ''; if(r) el.prepend(Uebergang.ring(r)); el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200); }
 const safeUrl = u => /^https:\/\//i.test(String(u || '')) ? String(u) : '';
 
 /* =====================================================================
@@ -1242,7 +1559,16 @@ function telArt(v){
   const t = /Mobilfunk|Handy/i.test(v.art) ? 'Handy' : /Festnetz|DSL|Internet|Kabel|Glasfaser/i.test(v.art) ? 'Festnetz' : '';
   return t && `<br><span class="tel">${t}</span>`;
 }
+/* Übergänge beim Neuzeichnen: nur was sich geändert hat, rollt. Beim ersten Mal steht alles sofort da. */
+const zahlStand = () => { const m = {}; document.querySelectorAll('#dock [data-dock]').forEach(b => { const z = b.querySelector('.badge'); if(z) m[b.dataset.dock] = z.textContent; });
+  document.querySelectorAll('#hSub .chip[data-z]').forEach(c => { m[c.dataset.z] = c.textContent; }); const s = $('#hSub .stt'); if(s) m.stt = s.textContent; return m; };
+function zahlRollt(alt){
+  document.querySelectorAll('#dock [data-dock]').forEach(b => { const z = b.querySelector('.badge'), a = alt[b.dataset.dock]; if(z && a && a !== z.textContent) Uebergang.zaehle(z, z.textContent, a); });
+  document.querySelectorAll('#hSub .chip[data-z]').forEach(c => { const a = alt[c.dataset.z]; if(a && a !== c.textContent) Uebergang.zaehle(c, c.textContent, a); });
+  const s = $('#hSub .stt'); if(s && alt.stt && alt.stt !== s.textContent){ const n = s.textContent; s.textContent = alt.stt; Uebergang.wort(s, n); }
+}
 function render(){
+  const alt = render.intro ? zahlStand() : {};
   document.body.classList.toggle('edit', EDIT);
   $('#grid').innerHTML = LAYOUT.items.filter(x => EDIT || (typeof x === 'string' ? sichtbar(vById(x)) : !x.ids.length || x.ids.some(i => sichtbar(vById(i))))).map(appHtml).join('');
   $('#balken').innerHTML = balkenHtml(); $('#namen').innerHTML = namenHtml(); $('#zeit').innerHTML = zeitHtml();
@@ -1256,7 +1582,8 @@ function render(){
   if(!render.intro && LAYOUT.items.length) render.intro = true;
   const neu = V.reduce((s, v) => s + badgeOf(v), 0);
   const da = V.filter(sichtbar), eig = da.filter(v => !v.fremd), basis = (eig.length ? eig : da).concat(fixNeue());
-  $('#hSub').innerHTML = `<span class="chip">${basis.filter(v => !v.ende).length} aktiv</span><span class="chip">${eur(kostenHeute(basis))} / Monat</span>${neu ? `<span class="chip neu"><i></i>${neu} neu</span>` : ''}<button class="stand" id="bReload" title="Neu laden" aria-label="${standText(D.stand)}, neu laden">${standText(D.stand)} <i class="dreh">↻</i></button>${MODE === 'vorschau' ? `<span class="chip">${BEISPIEL ? 'Testmodus' : 'Vorschau'}</span>` : ''}`;
+  $('#hSub').innerHTML = `<span class="chip" data-z="aktiv">${basis.filter(v => !v.ende).length} aktiv</span><span class="chip" data-z="kosten">${eur(kostenHeute(basis))} / Monat</span>${neu ? `<span class="chip neu"><i></i>${neu} neu</span>` : ''}<button class="stand" id="bReload" title="Neu laden" aria-label="${standText(D.stand)}, neu laden"><span class="stt">${standText(D.stand)}</span> <i class="dreh">↻</i></button>${MODE === 'vorschau' ? `<span class="chip">${BEISPIEL ? 'Testmodus' : 'Vorschau'}</span>` : ''}`;
+  if(render.intro) zahlRollt(alt);
   if(OPENF) renderFolder();
 }
 function renderFolder(){
@@ -1326,15 +1653,38 @@ function zurueck(){
   $('#sBody').scrollTop = n.y;
 }
 /* rechts = eigener Knopf statt Fertig; dann gibt es links immer den Pfeil (ohne vorheriges Fenster schliesst er) */
+/* Wohin das Fenster beim Schließen zurückkehrt: die Stelle, die es geöffnet hat. Gemerkt als Merkmal, weil die Startseite neu gezeichnet wird. */
+let TIPP = null, TIPPAT = 0, HERKUNFT = '';
+for(const n of ['pointerdown', 'click']) document.addEventListener(n, e => { TIPP = e.target.closest ? e.target.closest('[data-id], [data-dock], [data-dockgo], [data-aufg], [data-v], [data-k]') : null; TIPPAT = Date.now(); }, true);
+function herkunft(){
+  if(!TIPP || Date.now() - TIPPAT > 1500 || TIPP.closest('#sheet, #spot')) return '';
+  for(const n of ['id', 'dock', 'dockgo', 'aufg', 'v', 'k']) if(TIPP.dataset[n] != null) return `[data-${n}="${CSS.escape(TIPP.dataset[n])}"]`;
+  return '';
+}
+function herkunftEl(){
+  if(!HERKUNFT) return null;
+  const el = [...document.querySelectorAll((OPENF ? '#fol ' : '#home ') + HERKUNFT + ', #dock ' + HERKUNFT)].find(x => { const r = x.getBoundingClientRect(); return r.width && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; });
+  return el ? el.querySelector('.ic') || el : null;
+}
+/* Kopie des Fensters wird in ihr Symbol gesaugt, das echte ist sofort zu */
+function fensterWeg(){
+  const sh = $('#sheet'), z = !Uebergang.ruhig() && sh.classList.contains('on') && herkunftEl(); if(!z) return;
+  const w = document.createElement('div'); w.id = 'sheet'; w.className = 'on u-wirt'; w.setAttribute('aria-hidden', 'true'); document.body.append(w);
+  if(!Uebergang.dschinn(sh.querySelector('.s'), z, w)){ w.remove(); return; }
+  setTimeout(() => w.remove(), 850);
+  sh.classList.add('sofort'); setTimeout(() => sh.classList.remove('sofort'), 80);
+}
 function openSheet(head, body, rechts){
   SHEETV = null;
   const offen = $('#sheet').classList.contains('on');
+  if(!offen) HERKUNFT = herkunft();
   $('#sHead').innerHTML = (NAV.length || rechts ? '<button class="zur" id="sZur" aria-label="Zurück"><svg class="i" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>' : '') + head + (rechts || '<button class="x" id="sClose">Fertig</button>'); $('#sBody').innerHTML = body; $('#sBody').scrollTop = 0;
   if(offen) for(const el of [$('#sHead'), $('#sBody')]){ el.classList.remove('swap'); void el.offsetWidth; el.classList.add('swap'); }   /* Inhalt wechselt: sanft einblenden */
   $('#home').style.setProperty('--scrollY', $('#lauf').scrollTop + 'px'); $('#sheet').classList.add('on'); document.body.classList.add('sheet-on'); if($('#sClose')) $('#sClose').onclick = closeSheet;
   if($('#sZur')) $('#sZur').onclick = zurueck;
+  if(!offen) Uebergang.nacheinander($('#sBody').children, 45);
 }
-function closeSheet(){ NAV = []; VIEW = null; $('#sheet').classList.remove('on'); document.body.classList.remove('sheet-on'); render(); }
+function closeSheet(){ if(!closeSheet.gezogen) fensterWeg(); closeSheet.gezogen = false; NAV = []; VIEW = null; $('#sheet').classList.remove('on'); document.body.classList.remove('sheet-on'); render(); }
 /* Fenster am Kopf nach unten ziehen = schließen (wie in iOS) */
 (() => {
   const sh = $('#sheet'), s = sh.querySelector('.s'); let y0 = null, dy = 0, t0 = 0;
@@ -1345,7 +1695,7 @@ function closeSheet(){ NAV = []; VIEW = null; $('#sheet').classList.remove('on')
   addEventListener('touchmove', e => { if(y0 === null) return; dy = Math.max(0, e.touches[0].clientY - y0); s.style.transform = `translateY(${dy}px)`; }, {passive: true});
   addEventListener('touchend', () => {
     if(y0 === null) return; y0 = null; sh.classList.remove('drag'); s.style.transform = '';
-    if(dy > 120 || (dy > 40 && dy / (Date.now() - t0) > .5)) closeSheet();
+    if(dy > 120 || (dy > 40 && dy / (Date.now() - t0) > .5)){ closeSheet.gezogen = true; closeSheet(); }
   });
 })();
 /* Ein-Klick-Ziele aus Aufträgen (können aus fremden Mails stammen): nur Anbieter aus logos.json (domain/login) gelten als bekannt.
@@ -1975,6 +2325,12 @@ function openSpot(){
   $('#spV').innerHTML = '<option value="">Kein Vertrag</option>' + vs.map(v => `<option value="${esc(v.id)}"${v.id === ctx ? ' selected' : ''}>${esc(kurzName(v))}${v.art ? ' – ' + esc(String(v.art).slice(0, 40)) : ''}</option>`).join('');
   spotRes(); $('#spRes').scrollTop = 0; $('#spot').classList.add('on'); document.body.classList.add('spot-on');
   $('#spText').focus({preventScroll: true});
+  /* Die Lupe wird zum Suchfeld: Das Feld öffnet sich von ihrer Stelle aus */
+  const l = $('#bSuche').getBoundingClientRect(), f = $('.spfeld'), b = f.getBoundingClientRect();
+  if(!Uebergang.ruhig() && f.animate && l.width && !$('#sheet').classList.contains('on')){
+    const x = Math.max(22, Math.min(b.width - 22, l.left + l.width / 2 - b.left)), at = ` at ${x}px 22px)`;
+    f.animate([{clipPath: 'circle(22px' + at, webkitClipPath: 'circle(22px' + at}, {clipPath: 'circle(' + Math.ceil(Math.hypot(b.width, b.height)) + 'px' + at, webkitClipPath: 'circle(' + Math.ceil(Math.hypot(b.width, b.height)) + 'px' + at}], {duration: 380, easing: 'cubic-bezier(.3,.7,.3,1)'});
+  }
 }
 function closeSpot(){ $('#spText').blur(); $('#spot').classList.remove('on'); document.body.classList.remove('spot-on'); }
 $('#spText').oninput = spotRes;
@@ -1990,7 +2346,8 @@ $('#spSend').onclick = () => {
   if(!q){ $('#spText').focus(); return; }
   const j = {id: Date.now(), am: new Date().toLocaleDateString('de-DE'), done: false, quelle: 'App'}; jobs.push(j);
   Object.assign(j, {titel: q.replace(/\s+/g, ' ').slice(0, 60), text: q + (v ? `\n\nGehört zum Vertrag ${v.anbieter} – ${v.art}${v.nummer ? ' (Nr. ' + v.nummer + ')' : ''}` : ''), vertragId: v ? v.id : undefined, ...(SPAUF ? {zuAufgabe: SPAUF} : {}), ts: Date.now()});
-  const fertig = sichern('auftraege', j); $('#spText').value = ''; closeSpot(); render();
+  const ab = $('#spSend').getBoundingClientRect(), pfeil = $('#spSend'), fertig = sichern('auftraege', j); $('#spText').value = ''; closeSpot(); render();
+  if(!$('#sheet').classList.contains('on')){ const z = $('#dock [data-dock="heute"] .ti'); if(z) Uebergang.bogen(pfeil, ab, z, () => Uebergang.federn(z)); }   /* Anfrage fliegt zu „Heute“ */
   if(SPAUF){ const k = SPAUF, zeigen = () => { if(VIEW && VIEW.k === 'aufgabe' && VIEW.id === k && $('#sheet').classList.contains('on') && ![...document.querySelectorAll('#sBody textarea')].some(x => x.value.trim() || x === document.activeElement)){ const y = $('#sBody').scrollTop; openAufgabe(k); $('#sBody').scrollTop = y; } };
     zeigen(); fertig.then(zeigen); toast(MODE === 'vorschau' ? 'Vorschau: Anfrage nur hier gespeichert.' : 'Gesendet. Claude passt diese Aufgabe an, die Antwort erscheint hier.'); return; }
   toast(MODE === 'vorschau' ? 'Vorschau: Anfrage nur hier gespeichert.' : 'Gesendet, Claude startet gleich. Das Ergebnis findest du unter „Für dich“ bei „Alle Aufträge“.');
@@ -2036,7 +2393,7 @@ $('#sBody').addEventListener('click', e => {
     const r = reminders.find(x => String(x.id) === rb.dataset.rem); if(!r) return;
     const fertig = !r.done;
     Object.assign(r, {done: fertig, ts: Date.now(), erledigtAm: fertig ? new Date().toLocaleString('de-DE') : '', erledigtDurch: ''});
-    rb.closest('.row').classList.toggle('weg', fertig); if(rb.matches('.hk')) rb.setAttribute('aria-pressed', fertig); else rb.textContent = fertig ? 'Rückgängig' : '✓ Erledigt';
+    rb.closest('.row').classList.toggle('weg', fertig); if(rb.matches('.hk')){ rb.setAttribute('aria-pressed', fertig); if(fertig) Uebergang.federn(rb); } else rb.textContent = fertig ? 'Rückgängig' : '✓ Erledigt';
     toast(fertig ? 'Erinnerung erledigt.' : 'Erinnerung wieder offen.'); sichern('erinnerungen', r);
     return;
   }
@@ -2051,7 +2408,7 @@ $('#sBody').addEventListener('click', e => {
   const d = e.target.closest('[data-du]');
   if(d && d.matches('.hk')){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(!j) return;   /* Kreis: abhaken und wieder zuruecknehmen */
     const f = !j.nutzerErledigt; Object.assign(j, {nutzerErledigt: f, nutzerErledigtAm: f ? new Date().toLocaleString('de-DE') : '', erledigtDurch: '', ts: Date.now()});
-    d.setAttribute('aria-pressed', f); d.closest('.row').classList.toggle('weg', f); sichern('auftraege', j); toast(f ? 'Abgehakt.' : 'Wieder offen.'); return; }
+    d.setAttribute('aria-pressed', f); d.closest('.row').classList.toggle('weg', f); if(f) Uebergang.federn(d); sichern('auftraege', j); toast(f ? 'Abgehakt.' : 'Wieder offen.'); return; }
   if(d){ const j = jobs.find(x => String(x.id) === d.dataset.du); if(j){ Object.assign(j, {nutzerErledigt: true, nutzerErledigtAm: new Date().toLocaleString('de-DE'), ts: Date.now()}); sichern('auftraege', j); toast('Abgehakt.'); if(VIEW && VIEW.k === 'aufgabe'){ zurueck(); return; } const ks = d.closest('.sec.kl'); d.closest('.row').remove(); if(ks) ks.querySelector('.ks').textContent = ks.querySelectorAll('.card > .row').length; } return; }
   const a = e.target.closest('[data-antwbtn]');
   if(a){ const t = $(`[data-antw="${a.dataset.antwbtn}"]`).value.trim(); const j = jobs.find(x => String(x.id) === a.dataset.antwbtn); if(t && j){ Object.assign(j, {antwort: t, ts: Date.now()}); sichern('auftraege', j); toast('Antwort gesendet. Claude startet gleich.'); a.closest('.row').querySelector('textarea').outerHTML = `<div class="m">Deine Antwort: ${esc(t)}</div>`; a.remove(); } }
@@ -2152,7 +2509,8 @@ document.addEventListener('pointerdown', onDown);
 document.addEventListener('pointermove', onMove, {passive: false});
 document.addEventListener('pointerup', onUp);
 document.addEventListener('pointercancel', () => { if(press){ clearTimeout(press.t); press = null; } if(drag){ drag.g.remove(); drag.el.classList.remove('drag-src'); drag = null; } });
-$('#dock').addEventListener('click', e => { const el = e.target.closest('[data-dock]'); if(el) openDock(el.dataset.dock); });
+$('#dock').addEventListener('click', e => { const el = e.target.closest('[data-dock]'); if(!el) return; const vor = SEITE; openDock(el.dataset.dock);
+  if(SEITE !== vor) Uebergang.nacheinander(document.querySelectorAll(['', '#zeit .ze', '#grid > .app', '#widgets > *'][SEITE]), 28); });
 document.addEventListener('contextmenu', e => { if(e.target.closest('.app')) e.preventDefault(); });
 $('#bEdit').onclick = async () => { EDIT = !EDIT;
   if(!EDIT){ const n = LAYOUT.items.length; LAYOUT.items = LAYOUT.items.filter(x => !(x && x.t === 'f' && !x.ids.some(i => vById(i)))); if(LAYOUT.items.length !== n) await speichereLayout(); }
@@ -2187,8 +2545,8 @@ $('#bLogout').onclick = () => { if(confirm('Abmelden und die App-Daten auf diese
 let STARTET = 0;   /* Zeitpunkt des laufenden Ladens; haengt es laenger als 30 s, darf neu geladen werden */
 async function start(neu){
   if(STARTET && Date.now() - STARTET < 30e3) return;
-  const lauf = STARTET = Date.now(); $('#hSub').classList.add('laedt');
-  try{ await laden(neu); }finally{ if(STARTET === lauf){ STARTET = 0; $('#hSub').classList.remove('laedt'); } }
+  const lauf = STARTET = Date.now(); $('#hSub').classList.add('laedt'); if(neu) Uebergang.rand(true);
+  try{ await laden(neu); }finally{ if(STARTET === lauf){ STARTET = 0; $('#hSub').classList.remove('laedt'); } if(neu) Uebergang.rand(false); }
 }
 /* Offenes Fenster nach neuen Daten nachziehen: Scrollstelle und aufgeklappte Auftraege bleiben, Eingaben werden nie ueberschrieben */
 const fensterStand = () => { const v = VIEW && VIEW.k === 'vertrag' && vById(VIEW.id); return v ? JSON.stringify([v, jobsZu(v), reminders.filter(r => String(r.ref) === v.id)]) : ''; };
